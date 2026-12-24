@@ -1,5 +1,4 @@
 import configparser
-import locale
 import os
 import re
 import secrets
@@ -16,9 +15,16 @@ def write_config_content_from_file(source_path: str, destination_path: str):
         destination_file.write(content_bytes)
 
 
+# Shipped in config.ini and in the public Shortcut, so it protects nothing.
+DEFAULT_KEY = '123456'
+# No 0/o, 1/l/i: people retype this on a phone.
+KEY_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
+KEY_LENGTH = 8
+
+
 class Config:
     def __init__(self, config_path):
-        self.config = configparser.ConfigParser()
+        self.config = configparser.ConfigParser(interpolation=None)
         self.config.read(config_path, encoding='utf-8')
 
         self.config_path = config_path
@@ -35,8 +41,28 @@ class Config:
         self.version = self.config.get('info', 'version')
         self.device_id = self._load_or_create_device_id()
         self.auto_start = self.config.get('config', 'auto_start', fallback='1').strip() != '0'
-        self.language = self._load_or_init_language()
         self.is_first_run = self._first_run
+        self.phone_name = self.config.get('config', 'phone_name', fallback='').strip()
+        if self.is_first_run and self.key == DEFAULT_KEY:
+            self.key = self.new_key()
+            try:
+                self._persist_config_key('key', self.key)
+            except PermissionError:
+                pass
+
+    @staticmethod
+    def new_key() -> str:
+        return ''.join(secrets.choice(KEY_ALPHABET) for _ in range(KEY_LENGTH))
+
+    def remember_phone(self, name: str):
+        if name == self.phone_name:
+            return
+        self.phone_name = name
+        try:
+            self._persist_config_key('phone_name', name)
+        except PermissionError:
+            # Read-only install folder: the pairing screen shows again after a restart.
+            pass
 
     @staticmethod
     def _is_valid_device_id(value: str) -> bool:
@@ -61,50 +87,6 @@ class Config:
             pass
         return device_id
 
-    @staticmethod
-    def _normalize_language(value: str) -> str:
-        raw = (value or '').strip().lower()
-        if raw.startswith('en'):
-            return 'en'
-        if raw.startswith('zh'):
-            return 'zh'
-        return ''
-
-    @staticmethod
-    def _detect_default_language() -> str:
-        candidates: list[str] = []
-        default_locale = locale.getdefaultlocale()
-        if isinstance(default_locale, tuple):
-            if default_locale[0]:
-                candidates.append(default_locale[0])
-        current_locale = locale.getlocale()
-        if isinstance(current_locale, tuple):
-            if current_locale[0]:
-                candidates.append(current_locale[0])
-        for env_name in ('LANG', 'LC_ALL', 'LANGUAGE'):
-            env_val = os.environ.get(env_name, '')
-            if env_val:
-                candidates.append(env_val)
-
-        for candidate in candidates:
-            normalized = candidate.replace('-', '_').lower()
-            if normalized.startswith('en'):
-                return 'en'
-            if normalized.startswith('zh'):
-                return 'zh'
-        return 'zh'
-
-    def _load_or_init_language(self) -> str:
-        raw = self.config.get('config', 'language', fallback='')
-        normalized = self._normalize_language(raw)
-        if normalized == '':
-            normalized = self._detect_default_language()
-            try:
-                self._persist_config_key('language', normalized)
-            except PermissionError:
-                pass
-        return normalized
-
     def set_auto_start(self, enabled: bool):
         normalized = bool(enabled)
         self._persist_config_key('auto_start', '1' if normalized else '0')
@@ -115,24 +97,17 @@ class Config:
         self._persist_config_key('startup_notify', '1' if normalized else '0')
         self.startup_notify = normalized
 
-    def set_language(self, language: str):
-        normalized = self._normalize_language(language)
-        if normalized == '':
-            raise ValueError('language must be zh or en')
-        self._persist_config_key('language', normalized)
-        self.language = normalized
-
     def set_key(self, key: str):
         normalized = (key or '').strip()
         if normalized == '':
-            raise ValueError('密钥不能为空')
+            raise ValueError('key cannot be empty')
         self._persist_config_key('key', normalized)
         self.key = normalized
 
     def set_port(self, port: int):
         value = int(port)
         if value < 1 or value > 65535:
-            raise ValueError('端口范围必须为 1-65535')
+            raise ValueError('port must be in range 1-65535')
         self._persist_config_key('port', str(value))
         self.port = value
 
@@ -150,7 +125,7 @@ class Config:
         self,
         key: str,
         port: int,
-        save_path: str,
+        save_path: str | None,
         auto_start: bool,
         startup_notify: bool | None = None,
         elevate: bool = False,
@@ -164,29 +139,23 @@ class Config:
         if normalized_port < 1 or normalized_port > 65535:
             raise ValueError('port must be in range 1-65535')
 
-        default_path = os.path.join(os.path.expanduser('~'), 'Downloads')
-        normalized_path = (save_path or '').strip()
-        if normalized_path == '' or os.path.normcase(normalized_path) == os.path.normcase(default_path):
-            final_save_path = default_path
-            save_path_value = ''
-        else:
-            final_save_path = normalized_path
-            save_path_value = normalized_path
-
         normalized_auto_start = bool(auto_start)
         normalized_startup_notify = self.startup_notify if startup_notify is None else bool(startup_notify)
 
         updates = {
             'key': normalized_key,
             'port': str(normalized_port),
-            'save_path': save_path_value,
             'auto_start': '1' if normalized_auto_start else '0',
             'startup_notify': '1' if normalized_startup_notify else '0',
         }
-        normalized_language = self._normalize_language(self.language)
-        if normalized_language == '':
-            normalized_language = self._detect_default_language()
-        updates['language'] = normalized_language
+        # None keeps the stored folder, which may be on a drive that is unplugged right now.
+        final_save_path = self.save_path
+        if save_path is not None:
+            default_path = os.path.join(os.path.expanduser('~'), 'Downloads')
+            normalized_path = save_path.strip()
+            is_default = normalized_path == '' or os.path.normcase(normalized_path) == os.path.normcase(default_path)
+            final_save_path = default_path if is_default else normalized_path
+            updates['save_path'] = '' if is_default else normalized_path
         if persist_device_id:
             updates['device_id'] = self.device_id
         self._persist_config_updates(updates, elevate=elevate)
@@ -195,7 +164,6 @@ class Config:
         self.save_path = final_save_path
         self.auto_start = normalized_auto_start
         self.startup_notify = normalized_startup_notify
-        self.language = normalized_language
 
     def _persist_config_key(self, key: str, value: str, elevate: bool = False):
         self._persist_config_updates({key: value}, elevate=elevate)

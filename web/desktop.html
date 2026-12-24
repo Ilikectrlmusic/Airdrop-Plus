@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>AirDrop Plus</title>
+  <link rel="stylesheet" href="/web/css/base.css">
+  <link rel="stylesheet" href="/web/css/desktop.css">
+  <script type="module" src="/web/js/desktop.js"></script>
+</head>
+<body class="booting" data-mode="pair">
+  <header class="bar">
+    <p class="alert" id="alert" role="alert" hidden></p>
+    <nav>
+      <button class="tool" id="open-pair"></button>
+      <button class="tool" id="open-settings"></button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="stage" id="stage">
+      <canvas class="thread" id="thread" aria-hidden="true"></canvas>
+
+      <div class="pc" id="pc">
+        <div class="pc-screen"><img id="pc-thumb" alt="" hidden></div>
+      </div>
+      <div class="tag pc-tag"><strong id="pc-name"></strong><span id="pc-note"></span></div>
+
+      <div class="phone" id="phone">
+        <div class="phone-screen">
+          <canvas class="qr" id="qr" role="img"></canvas>
+          <p class="qr-note" id="qr-note"></p>
+        </div>
+      </div>
+      <div class="tag phone-tag"><strong id="phone-name"></strong><span id="phone-note"></span></div>
+
+      <div class="copy rise" id="copy" aria-live="polite"></div>
+    </section>
+
+    <section class="activity" id="activity">
+      <div class="activity-head"><h2 id="activity-title"></h2><button class="link" id="clear"></button></div>
+      <ul id="items"></ul>
+      <p class="empty muted" id="empty"></p>
+    </section>
+  </main>
+
+  <div class="airmail" id="airmail" aria-hidden="true"></div>
+
+  <dialog class="panel" id="settings" aria-labelledby="settings-title"></dialog>
+  <dialog class="guide" id="guide" aria-labelledby="guide-title"></dialog>
+</body>
+</html>

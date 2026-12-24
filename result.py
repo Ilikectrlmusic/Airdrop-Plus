@@ -12,9 +12,9 @@ class Result:
         })
 
     @staticmethod
-    def success(data=None, msg: str = "成功", code: int = 200) -> tuple[Response, int]:
+    def success(data=None, msg: str = "Success", code: int = 200) -> tuple[Response, int]:
         return Result.get_jsonify(True, data, msg), code
 
     @staticmethod
-    def error(msg: str = "失败", code: int = 400) -> tuple[Response, int]:
+    def error(msg: str = "Failed", code: int = 400) -> tuple[Response, int]:
         return Result.get_jsonify(False, None, msg), code

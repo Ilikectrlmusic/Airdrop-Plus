@@ -1,22 +1,22 @@
 ﻿import os
-import signal
+import shutil
 import sys
 import threading
 import time
 import urllib.request
 
 from PIL import Image
-from pystray import Icon, MenuItem
+from pystray import Icon, Menu, MenuItem
 
 from config import Config, write_config_content_from_file
-from firewall import configure_public_network_permission, ensure_public_network_permission
-from first_run_guide import show_first_run_guide
+from desktop_ui import Api, DesktopWindow, bring_to_front, running_window
+from firewall import configure_public_network_permission
+from hub import Hub, clear_clipboard_images
 import utils
 from mdns import MdnsAdvertiser
 from notifier import create_notifier
 from server import Server
-from settings_ui import show_settings_window
-from startup import set_startup_enabled
+from startup import BACKGROUND_FLAG
 from win_elevate import ELEVATED_TASK_FLAG, TASK_CONFIGURE_FIREWALL, TASK_WRITE_CONFIG
 
 
@@ -48,22 +48,35 @@ def _handle_elevated_task_mode():
 
 _handle_elevated_task_mode()
 
-config_file_path = os.path.join(SCRIPT_DIR, 'config', 'config.ini')
+
+def _config_path() -> str:
+    bundled = os.path.join(SCRIPT_DIR, 'config', 'config.ini')
+    if getattr(sys, 'frozen', False):
+        return bundled
+    # Running from source: keep this PC's key and device code out of the tracked file.
+    local = os.path.join(SCRIPT_DIR, 'config', 'config.local.ini')
+    if not os.path.exists(local):
+        shutil.copyfile(bundled, local)
+    return local
+
+
+config_file_path = _config_path()
 config = Config(config_file_path)
-notifier = create_notifier(config.basic_notifier, config.language)
+hub = Hub()
+notifier = create_notifier(config.basic_notifier)
 mdns_advertiser: MdnsAdvertiser | None = None
+# Settings can change config.port, but the server keeps this one until the app restarts.
+LISTEN_PORT = config.port
+network = {'ip': '127.0.0.1', 'port': LISTEN_PORT, 'mdns': False, 'server_error': None}
+http_server = Server(config, notifier, hub)
 mdns_lock = threading.Lock()
 stop_event = threading.Event()
 server_thread: threading.Thread | None = None
 recovery_thread: threading.Thread | None = None
 
 
-def _t(zh: str, en: str) -> str:
-    return en if str(config.language).lower().startswith('en') else zh
-
-
 def _refresh_mdns(local_ip: str | None = None) -> tuple[str, str | None]:
-    global mdns_advertiser
+    global mdns_advertiser, network
 
     if local_ip is None:
         local_ip = utils.get_local_ipv4()
@@ -78,21 +91,29 @@ def _refresh_mdns(local_ip: str | None = None) -> tuple[str, str | None]:
                 pass
 
         try:
-            advertiser = MdnsAdvertiser(config.device_id, config.port, local_ip)
+            advertiser = MdnsAdvertiser(config.device_id, LISTEN_PORT, local_ip)
             advertiser.start()
             mdns_advertiser = advertiser
+            network = {**network, 'ip': local_ip, 'mdns': True}
             return local_ip, None
         except Exception as e:
             mdns_advertiser = None
+            network = {**network, 'ip': local_ip, 'mdns': False}
             return local_ip, str(e)
 
 
 def _run_http_server():
+    global network
     try:
-        server = Server(config, notifier)
-        server.run(host='0.0.0.0', port=config.port)
+        listener = http_server.listen(host='0.0.0.0', port=LISTEN_PORT)
+        network = {**network, 'server_error': None}
+        listener.run()
     except Exception as e:
-        notifier.notify(_t('启动失败', 'Startup failed'), _t(f'错误信息: {e}', f'Error: {e}'))
+        # The recovery monitor keeps retrying. Only the first failure is news.
+        is_news = network['server_error'] != str(e)
+        network = {**network, 'server_error': str(e)}
+        if is_news:
+            notifier.notify('Startup failed', f'Error: {e}')
 
 
 def _start_http_server_thread():
@@ -109,7 +130,7 @@ def _start_http_server_thread():
 
 def _is_http_server_healthy(timeout_seconds: float = 2.0) -> bool:
     try:
-        url = f'http://127.0.0.1:{config.port}/device/info'
+        url = f'http://127.0.0.1:{LISTEN_PORT}/device/info'
         req = urllib.request.Request(url, headers={'Connection': 'close'})
         with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
             status = getattr(resp, 'status', 200)
@@ -142,8 +163,8 @@ def _recovery_monitor(initial_signature: tuple[str, ...]):
             _, mdns_error = _refresh_mdns(current_ip)
             if mdns_error is not None:
                 notifier.notify(
-                    _t('网络恢复失败', 'Resume recovery failed'),
-                    _t(f'mDNS 刷新失败: {mdns_error}', f'Failed to refresh mDNS: {mdns_error}'),
+                    'Resume recovery failed',
+                    f'Failed to refresh mDNS: {mdns_error}',
                 )
             last_signature = current_signature
             last_mdns_refresh = now
@@ -172,85 +193,45 @@ def _start_recovery_monitor(initial_signature: tuple[str, ...]):
     recovery_thread.start()
 
 
-def run_first_run_guide_if_needed():
-    if not config.is_first_run:
-        return
-    try:
-        auto_start, save_path = show_first_run_guide(
-            device_id=config.device_id,
-            static_dir=os.path.join(SCRIPT_DIR, 'static'),
-            default_auto_start=config.auto_start,
-            default_save_path=config.save_path,
-            language=config.language,
-        )
-        config.save_settings(
-            key=config.key,
-            port=config.port,
-            save_path=save_path,
-            auto_start=auto_start,
-            elevate=True,
-            persist_device_id=True,
-        )
-        set_startup_enabled(auto_start, os.path.abspath(__file__))
-        try:
-            ensure_public_network_permission(os.path.abspath(sys.executable))
-        except Exception as network_e:
-            notifier.notify(
-                _t('网络权限申请失败', 'Network permission request failed'),
-                str(network_e),
-            )
-    except Exception as e:
-        notifier.notify(_t('首次引导失败', 'First-run guide failed'), str(e))
+def run_ui():
+    """Tray icon plus window. Blocks until the user exits from the tray."""
+    api = Api(config, hub, notifier, os.path.abspath(__file__), lambda: network)
+    window = DesktopWindow(api, hidden=BACKGROUND_FLAG in sys.argv)
 
-
-def create_icon():
-    is_en = str(config.language).lower().startswith('en')
-    menu_settings_text = 'Settings' if is_en else '设置'
-    menu_exit_text = 'Exit' if is_en else '退出'
-
-    def on_exit(icon, item):
-        global mdns_advertiser
-        stop_event.set()
-        with mdns_lock:
-            if mdns_advertiser is not None:
-                mdns_advertiser.stop()
-            mdns_advertiser = None
-        icon.stop()
-        os.kill(os.getpid(), signal.SIGINT)
-
-    def on_edit_config(icon, item):
-        show_settings_window(
-            config=config,
-            notifier=notifier,
-            script_dir=SCRIPT_DIR,
-            entry_script=os.path.abspath(__file__),
-            language=config.language,
-        )
-
-    menu = (
-        MenuItem(text=menu_settings_text, action=on_edit_config),
-        MenuItem(text=menu_exit_text, action=on_exit),
+    menu = Menu(
+        MenuItem('Open AirDrop Plus', lambda: window.show(), default=True),
+        MenuItem('Exit', lambda: window.quit()),
     )
     image = Image.open(os.path.join(SCRIPT_DIR, 'static', 'icon.ico'))
     icon = Icon('AirDrop Plus', image, 'AirDrop Plus', menu)
-    icon.run()
+    icon.run_detached()
+
+    window.run()
+
+    stop_event.set()
+    icon.stop()
+    with mdns_lock:
+        if mdns_advertiser is not None:
+            mdns_advertiser.stop()
 
 
 def start_server():
     if not os.path.exists(config.save_path):
-        notifier.notify(
-            _t('启动失败', 'Startup failed'),
-            _t(
-                f'文件保存路径: "{config.save_path}" 不存在，请检查配置文件 "{config_file_path}"',
-                f'Save path "{config.save_path}" does not exist. Check config file "{config_file_path}".',
-            ),
-        )
+        # An unplugged drive must not lock the user out of the window where they can pick another folder.
+        missing, config.save_path = config.save_path, os.path.join(os.path.expanduser('~'), 'Downloads')
+        notifier.notify('Folder not found', f'{missing} is not available. Files go to Downloads for now.')
+
+    already_open = running_window()
+    if already_open:
+        if BACKGROUND_FLAG not in sys.argv:
+            bring_to_front(already_open)
         sys.exit()
 
     if utils.is_program_running():
-        notifier.notify(_t('启动失败', 'Startup failed'), _t('请不要重复启动', 'Application is already running'))
+        notifier.notify('Startup failed', 'Application is already running')
         sys.exit()
 
+    clear_clipboard_images()
     try:
         stop_event.clear()
         _start_http_server_thread()
@@ -262,32 +243,31 @@ def start_server():
         _start_recovery_monitor(network_signature)
 
         startup_msg = (
-            _t(f'主机: {config.device_id}', f'Host: {config.device_id}')
+            f'Host: {config.device_id}'
             + '\n'
-            + _t(f'连接地址: http://{local_ip}:{config.port}', f'URL: http://{local_ip}:{config.port}')
+            + f'URL: http://{local_ip}:{config.port}'
             + '\n'
-            + _t(f'文件保存路径: {config.save_path}', f'Save path: {config.save_path}')
+            + f'Save path: {config.save_path}'
         )
         if mdns_error is not None:
-            startup_msg += _t(f'\nmDNS 广播失败: {mdns_error}', f'\nmDNS broadcast failed: {mdns_error}')
+            startup_msg += f'\nmDNS broadcast failed: {mdns_error}'
 
         if config.startup_notify:
-            notifier.notify(_t('启动成功', 'Startup succeeded'), startup_msg)
+            notifier.notify('Startup succeeded', startup_msg)
     except Exception as e:
-        notifier.notify(_t('启动失败', 'Startup failed'), _t(f'错误信息: {e}', f'Error: {e}'))
+        notifier.notify('Startup failed', f'Error: {e}')
 
 
 def run_main_loop():
     if config.show_icon:
-        create_icon()
+        run_ui()
     else:
-        # Keep daemon HTTP/mDNS workers alive without creating a tray icon.
+        # Keep daemon HTTP/mDNS workers alive without a tray icon or window.
         while not stop_event.wait(1.0):
             pass
 
 
 if __name__ == '__main__':
     utils.wait_for_parent_restart_exit()
-    run_first_run_guide_if_needed()
     start_server()
     run_main_loop()

@@ -1,5 +1,4 @@
 import os
-import re
 import socket
 import time
 import ipaddress
@@ -22,7 +21,7 @@ def is_program_running():
     for process in psutil.process_iter((['name'])):
         if process.info['name'] == program_name:
             count += 1
-            if count >= 2:  # 自身也占用一个
+            if count >= 2:  # this process is one of them
                 return True
     return False
 
@@ -43,7 +42,7 @@ def _is_valid_ipv4(ip: str) -> bool:
 
 
 def _get_preferred_route_ipv4() -> str | None:
-    for probe in ("8.8.8.8", "1.1.1.1", "223.5.5.5"):
+    for probe in ("8.8.8.8", "1.1.1.1"):
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
                 s.connect((probe, 80))

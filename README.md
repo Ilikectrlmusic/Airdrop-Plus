@@ -4,182 +4,129 @@
 
 <h1 align="center">AirDrop Plus</h1>
 
-<p align="center">
-  <a href="README.md">English</a> · <a href="README.zh-CN.md">中文</a>
-</p>
-
-https://github.com/user-attachments/assets/70493c71-ceeb-43bb-9b77-e3c501007086
-
-AirDrop Plus is a Windows tray app + iOS Shortcuts workflow for transferring clipboard text, images, and files between iPhone and Windows over WiFi, bringing an AirDrop-like experience to Windows users.
+<p align="center">Send photos, files and copied text between an iPhone and a Windows PC over your own Wi-Fi.</p>
 
 ## Features
 
-- iPhone and Windows PC should be on the same WiFi, or the PC can connect to the iPhone hotspot.
-- Provides both portable and installer versions.
-- Supports startup on boot.
-* Uses an auto-generated 6-character `device_id` (lowercase letters + digits) as the device identifier.
-- Supports mDNS host format: `http://<device_id>.local:<port>` (Bonjour is required on Windows).
-- Includes a first-run guide (install shortcut by QR, fill device code, startup and save-path setup).
-- Bilingual UI (tray menu, guide, settings, and notifications).
-
-## Shortcut Installation
-
-- Link: https://www.icloud.com/shortcuts/87c14547b1de4195b903ce1d18495c2f
-- Or scan the QR code below:
-
-![Shortcut QR](static/QR_code_en.PNG)
-
-## iPhone Usage Guide
-
-### Device Code Setup (`abcdef` is only an example; use the code shown in the guide)
-
-![Device ID Setup](static/DeviceID_en.GIF)
-
-### Run the Shortcut More Conveniently
-
-| Add to Home Screen | Configure Double Back Tap (iPhone 8+) |
-| --- | --- |
-| ![Add to Home Screen](static/Home_screen_en.GIF) | ![Double Back Tap Setup](static/Double_tap_en.GIF) |
+- **Nothing to install on the phone.** Scan the code in the PC window and the phone web app opens in Safari, already paired.
+- **Any file type, both ways.** Files arrive byte for byte with their original name. Folders have to be zipped first.
+- **Drag files onto the PC window** and they show up on the phone. The clipboard goes over with one button.
+- **Optional iOS Shortcut** for sending from the share sheet or with a double back tap.
+- **Stays local.** The two devices talk to each other directly, and every request needs your key.
+- Light and dark themes. Motion is reduced when the system asks for it.
 
 ## Requirements
 
-- Windows 10/11
-- Python 3.10+
-- Bonjour Print Services for Windows (for `.local` host discovery)
+- Windows 10 or 11
+- [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (already part of Windows 11)
+- Both devices on the same Wi-Fi, or the PC connected to the iPhone hotspot
+- Bonjour Print Services for Windows, so the phone can find `<device_id>.local`. Without it, choose "Not loading? Use the IP address" under the code.
+- Python 3.10 or newer, only to run from source
 
-## Run From Source
+## Run from source
 
 ```powershell
-pip install -r requirements.txt
-python AirDropPlus.py
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python AirDropPlus.py
 ```
+
+Closing the window keeps the app receiving in the tray. Start it again, or click the tray icon, to bring the window back. `--background` starts it in the tray.
+
+Run the tests with:
+
+```powershell
+.venv\Scripts\python -m unittest discover -s tests
+```
+
+## Connect the iPhone
+
+1. Open AirDrop Plus on the PC and follow the short setup.
+2. Point the iPhone camera at the code and open the link.
+3. Optional: in Safari, choose Share, then Add to Home Screen.
+
+### What happens to what you send
+
+| From the phone | On the PC |
+| --- | --- |
+| Photos, videos, documents and any other file | Saved to your save folder |
+| Text you type or paste into Send text | Copied to the clipboard |
+| Text or a link shared from the iOS Shortcut | Copied to the clipboard |
+
+The Shortcut sends shared text as a small text file, so on that route `.txt`, `.rtf`, `.htm` and `.html` files that contain text also go to the clipboard. The web app always saves them as files.
+
+### Set up the iOS Shortcut
+
+The window has a guide under Settings, "iOS Shortcut for the share sheet". You can also use the [Shortcut link](https://www.icloud.com/shortcuts/87c14547b1de4195b903ce1d18495c2f) or this code:
+
+![Shortcut QR code](static/QR_code.PNG)
+
+The Shortcut asks for the device code, port and key. All three are shown in the guide and in Settings.
+
+![Entering the device code](static/DeviceID.GIF)
+
+| Add to Home Screen | Double back tap (iPhone 8 or newer) |
+| --- | --- |
+| ![Add to Home Screen](static/Home_screen.GIF) | ![Set up double back tap](static/Double_tap.GIF) |
 
 ## Configuration
 
-Edit `config/config.ini` (restart AirDrop Plus after changes):
+The folder, startup options, key and port are in Settings; the rest is only in the file. The file is `config/config.local.ini` when run from source (created on first start, ignored by git) and `_internal/config/config.ini` in the packaged app. Restart after editing it by hand.
 
-- `key`: shared secret; must match the iOS shortcut.
-- `port`: local HTTP server port.
-- `save_path`: folder to save received files (empty means `%USERPROFILE%\Downloads`).
-- `device_id`: 6-character device code, generated on first run.
-- `auto_start`: launch at startup (`1` or `0`).
-- `startup_notify`: show startup notification (`1` or `0`).
-- `show_icon`: show the tray icon (`1`, default) or run without it (`0`). Config-file only; restart to apply. No GUI control is provided. In portable builds, edit `_internal/config/config.ini`; when hidden, stop the app via Task Manager before restarting.
-- `basic_notifier`: notifier mode (`0` modern / `1` basic).
-- `language`: `en` or `zh` (auto-initialized on first run).
+| Name | Meaning |
+| --- | --- |
+| `key` | Shared secret. A random one is created on first start. |
+| `port` | Port of the local server. |
+| `save_path` | Folder for received files. Empty means `%USERPROFILE%\Downloads`. |
+| `device_id` | Six-character device code, created on first start. |
+| `auto_start` | Launch when Windows starts (`1` or `0`). |
+| `startup_notify` | Show a notification when the app starts (`1` or `0`). |
+| `show_icon` | Show the tray icon (`1`) or hide it (`0`). When hidden, open the window by starting the app again. |
+| `basic_notifier` | Set to `1` if notifications do not show up. |
+
+## Security
+
+- The key travels over plain HTTP. Use networks you trust, as anyone able to watch the traffic can read it.
+- The pairing code contains the key. Create a new key in Settings if someone else has scanned it. Phones then have to pair again.
+- "Allow phones on public networks" adds a Windows Firewall rule for the program that runs the app. From source that program is `python.exe` itself, so use the packaged app on public Wi-Fi.
+- The phone can only download what the PC offered: files you added in the window or copied to the clipboard.
 
 ## API
 
-### Request Headers
+Send the key in the `Authorization` header. The Shortcut routes also need `ShortcutVersion`, the lowest app version the Shortcut works with. App 1.7 accepts 1.5, 1.6 and 1.7.
 
-| Name | Type | Description |
+### Shortcut routes
+
+| Method and path | Fields | Result |
 | --- | --- | --- |
-| `ShortcutVersion` | String | Minimum Windows app version required by the shortcut. App 1.7 accepts a value of 1.5, 1.6 or 1.7; a higher requirement is rejected. Versions are compared numerically, not as strings. Existing shortcuts and QR codes do not need to change for compatible app updates. |
-| `Authorization` | String | Secret key. Must exactly match `config.ini` `key`. |
+| `POST /file/send` | `file`, `filename`, `notify_content` (file names, one per line, on the last request) | JSON |
+| `POST /file/send/list` | `file_list` (names, one per line), sent before the files | JSON |
+| `POST /file/receive` | `path`, as returned by `/clipboard/receive` | The file, or 403 if the PC did not offer it |
+| `POST /clipboard/send` | `clipboard`, as a form field, JSON or raw text | JSON |
+| `GET /clipboard/receive` | | JSON, see below |
 
-### Send File (iOS -> Windows)
+`/clipboard/receive` answers with `{"success": true, "msg": "", "data": {"type": …, "data": …}}`. The type is `text` (a string), `file` (a list of paths) or `img` (a Base64 image).
 
-- Method: `POST`
-- URL: `/file/send`
-- Form fields:
+### Phone web app routes
 
-| Name | Type | Description |
-| --- | --- | --- |
-| `file` | File | File to upload |
-| `filename` | String | File name |
-| `notify_content` | String | Notification content. For a single file, use the file name; for multiple files, the last request can contain all names separated by line breaks. |
-
-- Response: JSON
-
-### Send File List (iOS -> Windows, pre-notification)
-
-- Method: `POST`
-- URL: `/file/send/list`
-- Form fields:
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `file_list` | String | File list separated by `\n` |
-
-- Response: JSON
-
-### Receive File (Windows -> iOS)
-
-- Method: `POST`
-- URL: `/file/receive`
-- Form fields:
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `path` | String | File path on Windows to return to iOS |
-
-- Response: file stream
-
-### Send Clipboard (iOS -> Windows)
-
-- Method: `POST`
-- URL: `/clipboard/send`
-- Body supports:
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `clipboard` | String | Clipboard text (supports form, JSON, and raw text body) |
-
-- Response: JSON
-
-### Receive Clipboard (Windows -> iOS)
-
-- Method: `GET`
-- URL: `/clipboard/receive`
-- Response: JSON, where `data.type` can be:
-
-1. `text`
-```json
-{
-  "success": true,
-  "msg": "",
-  "data": {
-    "type": "text",
-    "data": "clipboard_text"
-  }
-}
-```
-
-2. `file`
-```json
-{
-  "success": true,
-  "msg": "",
-  "data": {
-    "type": "file",
-    "data": ["c:/xx/xx/aa.png", "c:/xx/xx/bb.pdf"]
-  }
-}
-```
-
-3. `img`
-```json
-{
-  "success": true,
-  "msg": "",
-  "data": {
-    "type": "img",
-    "data": "img_base64_code"
-  }
-}
-```
+| Method and path | Purpose |
+| --- | --- |
+| `GET /app` | The web app. No key needed, it holds no data. |
+| `GET /api/state` | PC name and the items waiting for the phone |
+| `POST /api/clipboard` | Add the PC clipboard to those items |
+| `POST /api/items/<id>/saved` | Mark an item as saved |
+| `POST /api/upload/stopped` | Tell the PC that an upload was cancelled |
+| `GET /dl/<id>`, `GET /dl/<id>/thumb` | Download or preview an item. The long random id is the permission. |
 
 ## Build
 
-### Package with PyInstaller:
+Package the app with PyInstaller:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\build_exe.ps1 -CleanOutput
 ```
 
-### Build the exe installer with Bonjour included:
-
-Install Inno Setup into installer\InnoSetup, then place Bonjour64.msi into installer\, and finally run:
+For the installer with Bonjour included, install Inno Setup into `installer\InnoSetup`, put `Bonjour64.msi` into `installer\`, then run:
 
 ```powershell
 .\installer\InnoSetup\ISCC.exe .\installer\AirDropPlusInstaller.iss
@@ -187,10 +134,4 @@ Install Inno Setup into installer\InnoSetup, then place Bonjour64.msi into insta
 
 ## License
 
-Based on a secondary development of [yeytytytytyytyt](https://gitee.com/yeytytytytyytyt/air-drop-plus)'s project
-
-MIT License. See `LICENSE`.
-
-## Star Trend
-
-[![Star History Chart](https://starchart.cc/Ilikectrlmusic/Airdrop-Plus.svg?variant=adaptive)](https://starchart.cc/Ilikectrlmusic/Airdrop-Plus)
+MIT, see `LICENSE`. Based on [Airdrop-Plus](https://github.com/Ilikectrlmusic/Airdrop-Plus) by Ilikectrlmusic, itself built on [air-drop-plus](https://gitee.com/yeytytytytyytyt/air-drop-plus) by yeytytytytyytyt. The Red Hat fonts in `web/fonts` use the SIL Open Font License.

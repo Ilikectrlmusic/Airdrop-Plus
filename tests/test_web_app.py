@@ -1,0 +1,275 @@
+import base64
+import configparser
+import io
+import os
+import socket
+import tempfile
+import threading
+import time
+from pathlib import Path
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+from PIL import Image
+
+from clipboard import ClipboardUtil
+from config import DEFAULT_KEY, Config
+from desktop_ui import Api
+from hub import Hub
+from server import Server
+
+KEY = {'Authorization': 'test', 'ShortcutVersion': '1.5'}
+
+
+class WebAppTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.hub = Hub()
+        cfg = SimpleNamespace(key='test', version='1.7', device_id='abc123', save_path=self.dir.name)
+        server = self.server = Server(cfg, Mock(), self.hub)
+        server._submit_notify = Mock()
+        self.client = server.app.test_client()
+
+    def file(self, name, data=b'hello'):
+        path = os.path.join(self.dir.name, name)
+        with open(path, 'wb') as f:
+            f.write(data)
+        return path
+
+    def png(self, name='a.png'):
+        buf = io.BytesIO()
+        Image.new('RGB', (400, 300), 'red').save(buf, 'PNG')
+        return self.file(name, buf.getvalue())
+
+    def state(self, query=''):
+        return self.client.get('/api/state' + query, headers=KEY).get_json()['data']
+
+    def test_api_needs_key_and_page_does_not(self):
+        self.assertEqual(self.client.get('/api/state').status_code, 401)
+        self.assertEqual(self.client.post('/api/clipboard').status_code, 401)
+        self.assertEqual(self.client.get('/').status_code, 302)
+
+    def test_shortcut_cannot_read_a_path_that_was_not_shared(self):
+        secret, shared = self.file('secret.txt'), self.file('shared.txt')
+        fetch = lambda p: self.client.post('/file/receive', data={'path': p}, headers=KEY)
+        self.assertEqual(fetch(secret).status_code, 403)
+        with patch('server.ClipboardUtil') as clip:
+            clip.get_text.return_value = (False, None)
+            clip.get_files.return_value = (True, [shared])
+            self.client.get('/clipboard/receive', headers=KEY)
+        with fetch(shared) as ok:
+            self.assertEqual((ok.status_code, ok.data), (200, b'hello'))
+        self.assertEqual(fetch(secret).status_code, 403)
+        self.assertEqual(fetch(os.path.join(self.dir.name, 'x', '..', 'secret.txt')).status_code, 403)
+
+    def test_offer_list_download_lifecycle(self):
+        self.assertEqual(self.hub.send_files([self.file('a.bin'), self.dir.name]), (1, 1))
+        self.assertEqual(self.hub.snapshot()['items'][0]['status'], 'waiting')
+        listed = self.state()
+        item = listed['items'][0]
+        self.assertNotIn('path', item)
+        self.assertEqual(item['status'], 'arrived')
+        self.assertNotIn('items', self.state('?rev=' + listed['rev']))
+        with self.client.get('/dl/' + item['id']) as r:
+            self.assertEqual(r.data, b'hello')
+            self.assertIn('attachment', r.headers['Content-Disposition'])
+        self.assertEqual(self.hub.get(item['id'])['status'], 'saved')
+        self.hub.remove(item['id'])
+        self.assertEqual(self.client.get('/dl/' + item['id']).status_code, 404)
+
+    def test_received_items_are_not_downloadable(self):
+        item = self.hub.add('in', 'file', 'a.bin', path=self.file('a.bin'))
+        self.assertEqual(self.client.get('/dl/' + item['id']).status_code, 404)
+
+    def test_only_raster_images_render_inline(self):
+        self.hub.send_files([self.png(), self.file('x.svg', b'<svg/>'), self.file('x.html', b'<b>')])
+        for item in self.state()['items']:
+            with self.client.get(f"/dl/{item['id']}?inline=1") as r:
+                attached = 'attachment' in r.headers['Content-Disposition']
+                self.assertEqual(attached, not item['name'].endswith('.png'), item['name'])
+                self.assertEqual(r.headers['X-Content-Type-Options'], 'nosniff')
+
+    def test_thumbnail_is_small_jpeg(self):
+        self.hub.send_files([self.png()])
+        r = self.client.get(f"/dl/{self.state()['items'][0]['id']}/thumb")
+        self.assertEqual(max(Image.open(io.BytesIO(r.data)).size), 160)
+
+    def test_web_upload_keeps_text_files_as_files(self):
+        self.client.post('/file/send/list', data={'file_list': 'n.csv'}, headers=KEY)
+        self.assertEqual(self.hub.snapshot()['incoming'], {'total': 1, 'done': 0})
+        r = self.client.post('/file/send', headers=KEY, data={'as_file': '1', 'file': (io.BytesIO(b'a,b'), 'n.csv')})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(os.path.exists(os.path.join(self.dir.name, 'n.csv')))
+        snap = self.hub.snapshot()
+        self.assertIsNone(snap['incoming'])
+        self.assertEqual((snap['items'][0]['dir'], snap['items'][0]['name']), ('in', 'n.csv'))
+        self.assertTrue(snap['phone']['online'])
+
+    def upload(self, name, data, **form):
+        return self.client.post('/file/send', headers=KEY, content_type='multipart/form-data',
+                                data={'file': (io.BytesIO(data), name), **form}).status_code
+
+    def test_every_type_from_the_web_app_is_saved_byte_for_byte(self):
+        for name in ('a.jpg', 'b.HEIC', 'c.mov', 'd.pdf', 'e.docx', 'f.zip', 'g.exe', 'notes.txt', 'data.csv',
+                     'page.html', 'noextension', 'archive.tar.gz', 'रसीद 😀.png', 'empty.bin'):
+            data = b'' if name == 'empty.bin' else f'content of {name}'.encode()
+            with self.subTest(name), patch('server.ClipboardUtil') as clip:
+                self.assertEqual(self.upload(name, data, as_file='1'), 200)
+                clip.set_text.assert_not_called()
+                with open(os.path.join(self.dir.name, name), 'rb') as f:
+                    self.assertEqual(f.read(), data)
+
+    def test_shortcut_text_goes_to_the_clipboard_but_documents_are_saved(self):
+        for name, saved in (('Text.txt', False), ('Text', False), ('data.csv', True), ('a.json', True), ('b.md', True)):
+            with self.subTest(name), patch('server.ClipboardUtil') as clip:
+                clip.set_text.return_value = (True, None)
+                self.assertEqual(self.upload(name, b'hello, world'), 200)
+                self.assertEqual(clip.set_text.called, not saved)
+                self.assertEqual(os.path.isfile(os.path.join(self.dir.name, name)), saved)
+
+    def test_text_survives_in_any_common_encoding(self):
+        for text, encoding in (('café à la crème', 'utf-8'), ('café à la crème', 'cp1252'), ('नमस्ते ' * 900, 'utf-8'),
+                               ('plain', 'utf-16')):
+            with self.subTest(encoding=encoding, text=text[:8]), patch('server.ClipboardUtil') as clip:
+                clip.set_text.return_value = (True, None)
+                self.assertEqual(self.upload('Text.txt', text.encode(encoding)), 200)
+                clip.set_text.assert_called_once_with(text.strip())
+
+    def test_binary_without_an_extension_is_saved_not_pasted(self):
+        for name, data in (('scan', bytes(range(256)) * 40), ('tiny', b'\x01\x4e\x00\x4f')):
+            with self.subTest(name), patch('server.ClipboardUtil') as clip:
+                self.upload(name, data)
+                clip.set_text.assert_not_called()
+                self.assertTrue(os.path.isfile(os.path.join(self.dir.name, name)))
+
+    def test_large_upload_needs_the_key_before_the_body(self):
+        listener = self.server.listen('127.0.0.1', 0)
+        self.addCleanup(listener.close)
+        threading.Thread(target=listener.run, daemon=True).start()
+
+        def answer(key, framing):
+            with socket.create_connection(('127.0.0.1', listener.effective_port), timeout=0.5) as conn:
+                conn.sendall(f'POST /file/send HTTP/1.1\r\nHost: x\r\nAuthorization: {key}\r\n{framing}\r\n\r\n'.encode())
+                try:
+                    return conn.recv(200).split(b'\r\n')[0]
+                except TimeoutError:
+                    return b'waiting for the body'
+
+        for framing in ('Content-Length: 50000000000', 'Transfer-Encoding: chunked'):
+            with self.subTest(framing):
+                self.assertIn(b'400', answer('wrong', framing))
+                self.assertEqual(answer('test', framing), b'waiting for the body')
+
+    def test_a_port_in_use_is_reported(self):
+        with socket.socket() as taken:
+            taken.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            taken.bind(('127.0.0.1', 0))
+            taken.listen()
+            with self.assertRaises(OSError):
+                self.server.listen('127.0.0.1', taken.getsockname()[1])
+
+    def test_received_program_is_marked_as_coming_from_another_device(self):
+        self.assertEqual(self.upload('photo\u202egpj.exe', b'MZ'), 200)
+        self.assertEqual(self.upload('photo.jpg', b'\xff\xd8'), 200)
+        with open(os.path.join(self.dir.name, 'photogpj.exe:Zone.Identifier'), encoding='ascii') as f:
+            self.assertIn('ZoneId=3', f.read())
+        self.assertFalse(os.path.exists(os.path.join(self.dir.name, 'photo.jpg:Zone.Identifier')))
+
+    def test_copied_folder_and_images_copied_in_the_same_second(self):
+        with patch('clipboard.ImageGrab.grabclipboard', return_value=[self.dir.name]):
+            self.assertFalse(ClipboardUtil.get_img_base64()[0])
+        clip = Mock(get_text=lambda: (False, ''), get_files=lambda: (False, []))
+        with patch('hub.CLIPBOARD_DIR', self.dir.name):
+            for data in (b'one', b'two'):
+                clip.get_img_base64 = lambda data=data: (True, base64.b64encode(data).decode())
+                self.assertTrue(self.hub.send_clipboard(clip))
+        contents = [Path(i['path']).read_bytes() for i in self.hub.snapshot()['items']]
+        self.assertEqual(contents, [b'two', b'one'])
+
+    def test_very_long_name_keeps_its_extension(self):
+        self.assertEqual(self.upload('L' * 240 + '.pdf', b'x', as_file='1'), 200)
+        self.assertTrue(self.hub.snapshot()['items'][0]['name'].endswith('.pdf'))
+
+    def test_incoming_ends_when_stopped_or_when_the_phone_goes_quiet(self):
+        begin = lambda: self.client.post('/file/send/list', data={'file_list': 'a\nb'}, headers=KEY)
+        begin()
+        self.client.post('/api/upload/stopped', headers=KEY)
+        self.assertIsNone(self.hub.snapshot()['incoming'])
+
+        start = time.monotonic()
+        for checks_in, still_there, gone in ((False, 100, 130), (True, 10, 20)):
+            with self.subTest(checks_in=checks_in), patch('hub.time.monotonic') as clock:
+                clock.return_value = start
+                begin()
+                if checks_in:
+                    self.state()
+                clock.return_value = start + still_there
+                snap = self.hub.snapshot()
+                self.assertTrue(snap['incoming'] and snap['phone']['online'])
+                clock.return_value = start + gone
+                snap = self.hub.snapshot()
+                self.assertFalse(snap['incoming'] or snap['phone']['online'])
+
+
+class KeyTests(unittest.TestCase):
+    def load(self, device_id, key):
+        text = f'[config]\nkey={key}\nsave_path=\nport=1\nbasic_notifier=0\ndevice_id={device_id}\n[info]\nversion=1\n'
+        read = lambda parser, *a, **k: parser.read_string(text)
+        with patch.object(configparser.ConfigParser, 'read', autospec=True, side_effect=read), \
+                patch.object(Config, '_persist_config_updates'):
+            return Config('unused.ini')
+
+    def test_first_run_replaces_public_default_key(self):
+        self.assertRegex(self.load('', DEFAULT_KEY).key, r'^[a-z2-9]{8}$')
+
+    def test_existing_setups_keep_their_key(self):
+        self.assertEqual(self.load('abc123', DEFAULT_KEY).key, DEFAULT_KEY)
+        self.assertEqual(self.load('', 'mine').key, 'mine')
+
+class SettingsTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.ini = os.path.join(folder.name, 'config.ini')
+        with open(self.ini, 'w', encoding='utf8') as f:
+            f.write('[config]\nkey=a&b+c%41\nsave_path=Q:\\Unplugged\nport=1000\nbasic_notifier=0\n'
+                    'device_id=abc123\n[info]\nversion=1\n')
+        self.config, self.hub = Config(self.ini), Hub()
+        self.api = Api(self.config, self.hub, Mock(), 'app.py', lambda: {'ip': '10.0.0.5', 'port': 1000})
+
+    def stored(self, name):
+        parser = configparser.ConfigParser(interpolation=None)
+        parser.read(self.ini, encoding='utf8')
+        return parser['config'][name]
+
+    def test_other_settings_leave_an_unplugged_folder_alone(self):
+        self.config.save_path = 'Downloads for now'
+        self.assertNotIn('error', self.api.save({'startup_notify': True}))
+        self.assertEqual(self.stored('save_path'), 'Q:\\Unplugged')
+        self.assertEqual(self.config.save_path, 'Downloads for now')
+        self.assertEqual(self.api.save({'save_path': 'Q:\\Nowhere'})['error'], 'folder_missing')
+
+    def test_folder_with_a_percent_sign_survives_a_restart(self):
+        folder = os.path.join(os.path.dirname(self.ini), '50% done')
+        os.mkdir(folder)
+        self.assertNotIn('error', self.api.save({'save_path': folder}))
+        self.assertEqual(Config(self.ini).save_path, folder)
+
+    def test_pairing_code_keeps_the_running_port_and_every_key_character(self):
+        self.assertTrue(self.api.save({'port': 2000})['restart'])
+        with patch('desktop_ui._qr', side_effect=lambda text: text):
+            self.assertEqual(self.api.pairing(True)['qr'], 'http://10.0.0.5:1000/app#k=a%26b%2Bc%2541')
+
+    def test_new_key_takes_back_offered_files(self):
+        self.hub.send_files([self.ini])
+        self.hub.allow_paths([self.ini])
+        self.hub.add('in', 'text', '', text='kept')
+        self.assertNotIn('error', self.api.new_key())
+        self.assertEqual([i['dir'] for i in self.hub.snapshot()['items']], ['in'])
+        self.assertFalse(self.hub.is_allowed(self.ini))
+
+
+if __name__ == '__main__':
+    unittest.main()

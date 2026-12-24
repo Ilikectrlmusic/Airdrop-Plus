@@ -20,7 +20,7 @@ class MdnsAdvertiser:
         if self.zeroconf is not None:
             return
         if self.host_label == '':
-            raise ValueError('host_label 不能为空')
+            raise ValueError('host_label cannot be empty')
         address = socket.inet_aton(self.ip)
         self.zeroconf = Zeroconf(ip_version=IPVersion.V4Only)
         self.service_info = ServiceInfo(

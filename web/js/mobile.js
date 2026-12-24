@@ -1,0 +1,439 @@
+import { $, bump, extension, formatSize, formatTime, h, icon } from './dom.js';
+import { t } from './mobile-text.js';
+import { Thread } from './thread.js';
+
+const POLL_MS = 2000;
+const TIMEOUT_MS = 4000;
+const PULL_TO_PICK = 64;
+const KEY_STORE = 'airdrop-key';
+
+const app = {
+  key: '',
+  link: 'connecting', // connecting, live, offline
+  send: 'idle', // idle, sending, failed
+  pc: t('yourPc'),
+  rev: '',
+  items: null,
+  misses: 0,
+  queue: [],
+  total: 0,
+  sentCount: 0,
+  request: null,
+  stopped: false,
+};
+
+const puck = $('#puck');
+const thread = new Thread($('#thread'), () => {
+  const pc = $('#pc').getBoundingClientRect();
+  const end = puck.getBoundingClientRect();
+  return [{ x: pc.left + pc.width / 2, y: pc.bottom + 5 }, { x: end.left + end.width / 2, y: end.top - 5 }];
+}, { sag: 26, curl: true });
+
+// ---- talking to the PC -----------------------------------------------------
+
+function headers(key = app.key) {
+  // The server asks Shortcuts which app version they need. This page ships with the app.
+  return { Authorization: key, ShortcutVersion: '1.5' };
+}
+
+function request(path, options = {}, key) {
+  return fetch(path, { ...options, headers: { ...headers(key), ...options.headers }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+}
+
+function setLink(link) {
+  if (app.link === link) return;
+  app.link = link;
+  document.body.dataset.link = link;
+  $('#pc-note').textContent = t(link === 'live' ? 'connected' : link);
+  thread.setTaut(link === 'live');
+  if (app.send === 'idle') idleHint();
+}
+
+let pollTimer;
+async function poll() {
+  clearTimeout(pollTimer);
+  try {
+    const response = await request(`/api/state?rev=${app.rev}`);
+    if (response.status === 401) return showPairing(t('wrongKey'));
+    const { data } = await response.json();
+    app.misses = 0;
+    app.rev = data.rev;
+    if (data.pc) $('#pc-name').textContent = app.pc = data.pc;
+    setLink('live');
+    if (data.items) applyItems(data.items);
+  } catch {
+    // One slow answer is normal on Wi-Fi, two in a row is an outage. Uploads can hog the line.
+    app.misses += 1;
+    if (app.misses > 1 && app.send !== 'sending') setLink('offline');
+  }
+  pollTimer = setTimeout(poll, POLL_MS);
+}
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden && app.key) poll(); });
+
+// ---- pairing ---------------------------------------------------------------
+
+const readStore = () => { try { return localStorage.getItem(KEY_STORE); } catch { return null; } };
+const writeStore = (key) => { try { localStorage.setItem(KEY_STORE, key); } catch { /* private browsing: ask again next time */ } };
+
+/** Returns the HTTP status for a key, or 0 when the PC does not answer. */
+async function tryKey(key) {
+  try { return (await request('/api/state', {}, key)).status; } catch { return 0; }
+}
+
+function connect(key) {
+  app.key = key;
+  writeStore(key);
+  $('#pair').hidden = true;
+  poll();
+}
+
+function showPairing(error = '') {
+  clearTimeout(pollTimer);
+  app.key = '';
+  $('#pair').hidden = false;
+  $('#pair-error').textContent = error;
+}
+
+async function start() {
+  // The scanned link carries the key after '#', which browsers never send over the network.
+  // It stays in the address on purpose: Add to Home Screen keeps the address but not the storage.
+  const scanned = new URLSearchParams(location.hash.slice(1)).get('k');
+  const keys = [...new Set([scanned, readStore()].filter(Boolean))];
+  let unreachable = false;
+  for (const key of keys) {
+    const status = await tryKey(key);
+    if (status === 200) return connect(key);
+    if (status === 0) { unreachable = true; break; }
+  }
+  if (unreachable) return connect(keys[0]); // shows the offline state and keeps trying
+  showPairing(keys.length ? t('wrongKey') : '');
+}
+
+$('#pair-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const key = $('#pair-key').value.trim();
+  if (!key) return $('#pair-key').focus();
+  $('#pair-go').disabled = true;
+  const status = await tryKey(key);
+  $('#pair-go').disabled = false;
+  if (status !== 200) { $('#pair-error').textContent = t(status ? 'wrongKey' : 'noAnswer'); return; }
+  history.replaceState(null, '', `#k=${encodeURIComponent(key)}`);
+  document.activeElement?.blur();
+  connect(key);
+});
+
+window.addEventListener('hashchange', start);
+
+// ---- the puck ----------------------------------------------------------------
+
+function setSend(state) {
+  app.send = state;
+  document.body.dataset.send = state;
+  const [name, label] = { idle: ['plus', 'pick'], sending: ['close', 'stop'], failed: ['retry', 'retry'] }[state];
+  $('#puck-face').replaceChildren(icon(name));
+  puck.setAttribute('aria-label', t(label));
+}
+
+function hint(title, note = '') {
+  $('#hint').replaceChildren(h('strong', {}, title), h('span', {}, note));
+}
+
+function idleHint() {
+  if (app.link === 'offline') hint(t('offlineTitle'), t('offlineNote'));
+  else if (app.link === 'live') hint(t('pick'), t('pickNote'));
+  else hint(t('connecting'));
+}
+
+let hintTimer;
+function flashHint(title, note) {
+  hint(title, note);
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => { if (app.send === 'idle') idleHint(); }, 4000);
+}
+
+function pressPuck() {
+  if (app.send === 'sending') { app.stopped = true; app.request?.abort(); }
+  else if (app.send === 'failed') sendQueue();
+  else if (app.link === 'live') $('#picker').click();
+  else poll();
+}
+
+// Pull the puck down and the string stretches; let go and it snaps back and opens the picker.
+let hold = null;
+puck.addEventListener('pointerdown', (e) => {
+  hold = { x: e.clientX, y: e.clientY, id: e.pointerId, pull: 0 };
+  puck.setPointerCapture(e.pointerId);
+});
+puck.addEventListener('pointermove', (e) => {
+  if (hold?.id !== e.pointerId) return;
+  const distance = Math.max(0, e.clientY - hold.y);
+  if (distance < 6 && !hold.pull) return;
+  hold.pull = 150 * (1 - Math.exp(-distance / 150));
+  hold.side = e.clientX - hold.x;
+  puck.classList.add('held');
+  puck.style.setProperty('--pull', `${hold.pull}px`);
+  thread.wake(200);
+});
+function release(e) {
+  if (hold?.id !== e.pointerId) return;
+  const { pull, side } = hold;
+  hold = null;
+  if (!pull) return;
+  puck.classList.remove('held');
+  puck.style.setProperty('--pull', '0px');
+  thread.wake(1000);
+  thread.pluck(0.7, (side < 0 ? 1 : -1) * Math.min(34, pull * 0.45));
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 60);
+  if (e.type === 'pointerup' && pull > PULL_TO_PICK * 0.7) pressPuck();
+}
+let suppressClick = false;
+puck.addEventListener('pointerup', release);
+puck.addEventListener('pointercancel', release);
+puck.addEventListener('click', () => { if (!suppressClick) pressPuck(); });
+
+// ---- sending files -------------------------------------------------------------
+
+$('#picker').addEventListener('change', (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!files.length) return;
+  app.queue = files;
+  app.total = files.length;
+  app.sentCount = 0;
+  sendQueue();
+});
+
+async function thumbnailOf(file) {
+  if (!file.type.startsWith('image/')) return null;
+  const image = new Image();
+  image.src = URL.createObjectURL(file);
+  await image.decode().catch(() => {});
+  URL.revokeObjectURL(image.src);
+  return image.naturalWidth ? image : null;
+}
+
+function upload(file, isLast, onprogress) {
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    form.append('as_file', '1');
+    form.append('file', file, file.name);
+    // The PC shows its notification when the last file names the whole batch.
+    if (isLast) form.append('notify_content', app.names.join('\n'));
+    const xhr = new XMLHttpRequest();
+    app.request = xhr;
+    xhr.open('POST', '/file/send');
+    for (const [name, value] of Object.entries(headers())) xhr.setRequestHeader(name, value);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onprogress(e.loaded / e.total);
+    xhr.onload = () => (xhr.status === 200 ? resolve() : reject(new Error(String(xhr.status))));
+    xhr.onerror = xhr.onabort = () => reject(new Error('network'));
+    xhr.send(form);
+  });
+}
+
+let wakeLock = null;
+async function sendQueue() {
+  setSend('sending');
+  app.stopped = false;
+  app.names = app.queue.map((f) => f.name);
+  navigator.wakeLock?.request('screen').then((lock) => { wakeLock = lock; }).catch(() => {});
+  try {
+    const form = new FormData();
+    form.append('file_list', app.names.join('\n'));
+    const opened = await request('/file/send/list', { method: 'POST', body: form });
+    if (!opened.ok) throw new Error(String(opened.status));
+    while (app.queue.length && !app.stopped) await sendNext();
+    if (app.queue.length) throw new Error('stopped');
+    finishSending();
+  } catch (error) {
+    thread.dropPacket('upload');
+    const left = app.queue.length;
+    if (app.stopped) {
+      dropQueue();
+      flashHint(t('stopped'), t('stoppedNote', { left }));
+    } else {
+      setSend('failed');
+      hint(t('failed'), t('failedNote', { left }));
+    }
+    console.warn('Upload stopped:', error.message);
+    request('/api/upload/stopped', { method: 'POST' }).catch(() => {}); // unreachable PCs notice the silence instead
+  } finally {
+    app.request = null;
+    wakeLock?.release();
+    wakeLock = null;
+  }
+}
+
+function dropQueue() {
+  app.queue = [];
+  setSend('idle');
+  idleHint();
+}
+$('#discard').textContent = t('discard');
+$('#discard').addEventListener('click', dropQueue);
+
+async function sendNext() {
+  const file = app.queue[0];
+  const n = app.total - app.queue.length + 1;
+  const report = (done) => hint(t('sending', { n, total: app.total }), t('sendingNote', { percent: Math.floor(done * 100) }));
+  report(0);
+  const image = await thumbnailOf(file);
+  if (app.stopped) return;
+  let landed;
+  const arrival = new Promise((resolve) => { landed = resolve; });
+  thread.addPacket('upload', { toPhone: false, image, hold: 0, onArrive: () => { landPc(); landed(); } });
+  await upload(file, app.queue.length === 1, (done) => {
+    thread.setProgress('upload', done * 0.96); // the last stretch waits for the PC to confirm
+    report(done);
+  });
+  app.queue = app.queue.slice(1);
+  app.sentCount += 1;
+  thread.setProgress('upload', 1);
+  await Promise.race([arrival, new Promise((r) => { setTimeout(r, 1200); })]);
+}
+
+function landPc() {
+  bump($('#pc'), 0, -10);
+  $('#pc-screen').replaceChildren(icon('check'));
+  clearTimeout(landPc.timer);
+  landPc.timer = setTimeout(() => $('#pc-screen').replaceChildren(), 2600);
+}
+
+function finishSending() {
+  setSend('idle');
+  const count = app.sentCount === 1 ? t('sentOne') : t('sentMany', { n: app.sentCount });
+  flashHint(t('sent', { pc: app.pc }), count);
+}
+
+// ---- sending text ----------------------------------------------------------------
+
+const composer = $('#composer');
+$('#write').addEventListener('click', () => {
+  $('#composer-error').textContent = '';
+  composer.classList.remove('sent');
+  composer.showModal();
+  $('#composer-text').focus();
+});
+$('#composer-cancel').addEventListener('click', () => composer.close());
+$('#composer-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('#composer-text').value;
+  if (!text.trim()) return $('#composer-text').focus();
+  $('#composer-send').disabled = true;
+  try {
+    const response = await request('/clipboard/send', {
+      method: 'POST', body: JSON.stringify({ clipboard: text }), headers: { 'Content-Type': 'application/json' },
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    $('#composer-text').value = '';
+    composer.classList.add('sent');
+    setTimeout(() => {
+      composer.close();
+      thread.addPacket('text', { toPhone: false, onArrive: landPc });
+      flashHint(t('textSent', { pc: app.pc }));
+    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320);
+  } catch {
+    $('#composer-error').textContent = t('sendFailed');
+  } finally {
+    $('#composer-send').disabled = false;
+  }
+});
+
+$('#fetch').addEventListener('click', async () => {
+  try {
+    const response = await request('/api/clipboard', { method: 'POST' });
+    if (response.status === 404) flashHint(t('clipboardEmpty'));
+    else poll();
+  } catch {
+    poll();
+  }
+});
+
+// ---- from the PC -------------------------------------------------------------------
+
+/** Plain HTTP pages have no clipboard API, so fall back to copying a selection. */
+function copyText(text) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(text).then(() => true, () => false);
+  const area = h('textarea', { readonly: true, style: { position: 'fixed', opacity: '0', 'font-size': '16px' } });
+  area.value = text;
+  document.body.append(area);
+  area.select();
+  area.setSelectionRange(0, text.length);
+  const ok = document.execCommand('copy');
+  area.remove();
+  return Promise.resolve(ok);
+}
+
+const markSaved = (item) => request(`/api/items/${item.id}/saved`, { method: 'POST' }).catch(() => {});
+
+function rowAction(item) {
+  const done = item.status === 'saved';
+  if (item.kind === 'text') {
+    const button = h('button', { class: `btn${done ? ' done' : ''}` }, t(done ? 'copied' : 'copy'));
+    button.addEventListener('click', async () => {
+      if (await copyText(item.text)) { button.textContent = t('copied'); markSaved(item); } else flashHint(t('copyFailed'));
+    });
+    return button;
+  }
+  if (item.kind === 'image') return h('button', { class: 'btn', onclick: () => view(item) }, t('view'));
+  return h('a', { class: `btn${done ? ' done' : ''}`, href: `/dl/${item.id}`, download: item.name }, t(done ? 'saved' : 'save'));
+}
+
+function buildRow(item) {
+  const isText = item.kind === 'text';
+  const face = h('div', { class: 'face' }, isText ? icon('text') : h('span', { class: 'ext' }, extension(item.name) || icon('file')));
+  if (item.kind === 'image') {
+    const image = h('img', { src: `/dl/${item.id}/thumb`, alt: '' });
+    image.addEventListener('load', () => face.replaceChildren(image));
+  }
+  const time = formatTime(item.ts);
+  return h('li', { class: 'item', 'data-id': item.id, 'data-status': item.status }, face,
+    h('div', { class: 'item-text' }, h('strong', {}, isText ? item.text.trim().slice(0, 300) : item.name),
+      h('span', {}, isText ? time : `${formatSize(item.size)}, ${time}`)),
+    rowAction(item));
+}
+
+function applyItems(items) {
+  const known = new Set((app.items ?? items).map((i) => i.id));
+  const rows = new Map([...$('#items').children].map((r) => [r.dataset.id, r]));
+  $('#items').replaceChildren(...items.map((item) => {
+    const old = rows.get(item.id);
+    if (old?.dataset.status === item.status) return old;
+    const row = buildRow(item);
+    if (!known.has(item.id)) {
+      row.classList.add('row-in');
+      thread.addPacket(item.id, { toPhone: true, onArrive: () => bump(puck, 0, 12) });
+    }
+    return row;
+  }));
+  app.items = items;
+  $('#inbox').hidden = items.length === 0;
+  thread.wake(800); // the list pushes the puck up
+}
+
+const viewer = $('#viewer');
+function view(item) {
+  $('#viewer-image').src = `/dl/${item.id}?inline=1`;
+  $('#viewer-save').href = `/dl/${item.id}`;
+  $('#viewer-save').download = item.name;
+  viewer.showModal();
+  markSaved(item);
+}
+$('#viewer-close').addEventListener('click', () => viewer.close());
+viewer.addEventListener('close', () => $('#viewer-image').removeAttribute('src'));
+
+// ---- boot --------------------------------------------------------------------------
+
+for (const [id, key] of [['#pc-name', 'yourPc'], ['#pc-note', 'connecting'], ['#write', 'write'], ['#fetch', 'fetch'],
+  ['#inbox-title', 'inbox'], ['#composer-cancel', 'cancel'], ['#composer-send', 'send'], ['#viewer-hint', 'hold'], ['#viewer-save', 'save'],
+  ['#pair-title', 'pairTitle'], ['#pair-body', 'pairBody'], ['#pair-label', 'key'], ['#pair-go', 'connect']]) {
+  $(id).textContent = t(key);
+}
+$('#composer-text').placeholder = t('placeholder');
+$('#composer-text').setAttribute('aria-label', t('write'));
+$('#viewer-close').append(icon('close'));
+$('#viewer-close').setAttribute('aria-label', t('close'));
+setSend('idle');
+idleHint();
+start();

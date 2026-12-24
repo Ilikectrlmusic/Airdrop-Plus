@@ -5,7 +5,7 @@ import os
 import pyperclip
 import win32con
 from win32clipboard import OpenClipboard, GetClipboardData, CloseClipboard, IsClipboardFormatAvailable
-from PIL import ImageGrab
+from PIL import Image, ImageGrab
 
 from enum import Enum
 
@@ -19,9 +19,9 @@ class ClipboardUtil:
     @staticmethod
     def get_content(con) -> tuple[bool, any]:
         """
-        获取剪贴板内容
+        Read the clipboard in one format.
         :param con: win32con.xxx
-        :return: 是否成功, 剪贴板内容|异常对象
+        :return: success, contents or exception
         """
         if not IsClipboardFormatAvailable(con):
             return False, None
@@ -37,8 +37,8 @@ class ClipboardUtil:
     @staticmethod
     def get_files() -> tuple[bool, any]:
         """
-        获取剪贴板的文件
-        :return: 是否成功, 剪贴板内容|异常对象
+        Files copied in Explorer.
+        :return: success, contents or exception
         """
         success, res = ClipboardUtil.get_content(win32con.CF_HDROP)
         if not success:
@@ -49,16 +49,16 @@ class ClipboardUtil:
     @staticmethod
     def get_text() -> tuple[bool, any]:
         """
-        获取剪贴板的文本
-        :return: 是否成功, 剪贴板内容|异常对象
+        Copied text.
+        :return: success, contents or exception
         """
         return ClipboardUtil.get_content(win32con.CF_UNICODETEXT)
 
     @staticmethod
     def set_text(text: str) -> tuple[bool, any]:
         """
-        设置剪贴板的文本
-        :return: 是否成功, 异常对象|None
+        Put text on the clipboard.
+        :return: success, error message or None
         """
         try:
             pyperclip.copy(text)
@@ -69,12 +69,12 @@ class ClipboardUtil:
     @staticmethod
     def get_img_base64() -> tuple[bool, str]:
         """
-        获取剪贴板的图片，并转换为base64编码
-        :return: 是否成功, 图片的base64编码|错误文本
+        A copied image as base64 PNG.
+        :return: success, base64 PNG or error message
         """
         img = ImageGrab.grabclipboard()
-        if not img:
-            return False, '未复制图像'
+        if not isinstance(img, Image.Image):  # None, or a list when files or folders are copied
+            return False, 'No image copied'
         output_buffer = io.BytesIO()
         img.save(output_buffer, format='PNG')
         img_bytes = output_buffer.getvalue()

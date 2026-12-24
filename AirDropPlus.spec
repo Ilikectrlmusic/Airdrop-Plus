@@ -1,12 +1,15 @@
 # -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 
 a = Analysis(
     ['AirDropPlus.py'],
     pathex=[],
     binaries=[],
-    datas=[('config', 'config'), ('static', 'static')],
-    hiddenimports=['waitress'],
+    # The webview scripts are the bridge between the window and Python; without them the window stays blank.
+    datas=[('config/config.ini', 'config'), ('static', 'static'), ('web', 'web'), *collect_data_files('webview', subdir='js')],
+    # zeroconf is compiled, so PyInstaller cannot see what its modules import.
+    hiddenimports=['waitress', *collect_submodules('zeroconf')],
     hookspath=['hooks'],
     hooksconfig={},
     runtime_hooks=[],

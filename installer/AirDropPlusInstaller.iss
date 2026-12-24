@@ -29,8 +29,6 @@ OutputDir=..\dist\installer
 OutputBaseFilename=AirDropPlus-Setup
 Compression=lzma2
 SolidCompression=yes
-ShowLanguageDialog=auto
-LanguageDetectionMethod=uilanguage
 UsePreviousAppDir=yes
 UsePreviousTasks=no
 CloseApplications=yes
@@ -40,7 +38,6 @@ WizardSizePercent=100
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
 
 [CustomMessages]
 english.InstallOptionsTitle=Installation Options
@@ -52,16 +49,6 @@ english.StartMenuShortcut=Create Start Menu shortcut
 english.InvalidInstallDir=Please choose a valid install location.
 english.BonjourInstallFailed=Bonjour installation failed (exit code: %1).
 english.LaunchProgram=Run %1
-
-chinesesimplified.InstallOptionsTitle=安装选项
-chinesesimplified.InstallOptionsDesc=请选择安装位置与快捷方式选项。
-chinesesimplified.InstallDirLabel=安装位置：
-chinesesimplified.BrowseButton=浏览...
-chinesesimplified.DesktopShortcut=创建桌面快捷方式
-chinesesimplified.StartMenuShortcut=创建开始菜单快捷方式
-chinesesimplified.InvalidInstallDir=请选择有效的安装位置。
-chinesesimplified.BonjourInstallFailed=Bonjour 安装失败（退出码：%1）。
-chinesesimplified.LaunchProgram=运行 %1
 
 [Files]
 Source: "{#MyAppSourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -85,19 +72,6 @@ var
   StartMenuShortcutCheck: TNewCheckBox;
   CreateDesktopShortcut: Boolean;
   CreateStartMenuShortcut: Boolean;
-
-function IsChineseLanguage: Boolean;
-begin
-  Result := (ActiveLanguage = 'chinesesimplified');
-end;
-
-function T(const EnText: String; const ZhText: String): String;
-begin
-  if IsChineseLanguage then
-    Result := ZhText
-  else
-    Result := EnText;
-end;
 
 procedure BrowseInstallDirClick(Sender: TObject);
 var

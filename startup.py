@@ -6,13 +6,15 @@ from typing import Optional
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 VALUE_NAME = "AirDropPlus"
+# Windows starts the app with this so it waits in the tray instead of opening a window.
+BACKGROUND_FLAG = "--background"
 
 
 def _build_startup_command(entry_script: Optional[str] = None) -> str:
     if getattr(sys, 'frozen', False):
-        return f'"{sys.executable}"'
+        return f'"{sys.executable}" {BACKGROUND_FLAG}'
     script_path = os.path.abspath(entry_script or sys.argv[0])
-    return f'"{sys.executable}" "{script_path}"'
+    return f'"{sys.executable}" "{script_path}" {BACKGROUND_FLAG}'
 
 
 def is_startup_enabled() -> bool:
