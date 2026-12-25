@@ -33,9 +33,10 @@ Nothing to install. Scan the code in the PC window and Safari opens, already pai
 
 - A **link** opens in the browser.
 - A **text** is copied. A link inside it gets its own button.
-- A **photo** or a **file** is saved to Files. Tap the small picture to see the photo large, then touch and hold it to add it to Photos.
+- A **video** or a **song** plays on the page, with a button to save it.
+- A **photo** or any other **file** is saved to Files. Tap the small picture to see the photo large, then touch and hold it to add it to Photos.
 
-Add the page to the Home Screen and it opens like an app. From there, links and downloads open in Safari.
+Add the page to the Home Screen and it opens like an app. To save files, the page in Safari works best: in the Home Screen app iOS shows the file in place of the page, and you have to close and reopen the app afterwards.
 
 <p align="center">
 <picture>
@@ -160,7 +161,7 @@ GitHub builds the setup file with [Inno Setup](https://jrsoftware.org/isinfo.php
 <details>
 <summary><b>API</b>, for your own Shortcuts and scripts</summary>
 
-Send the key in the `Authorization` header. The Shortcut routes also need `ShortcutVersion`, the lowest app version the Shortcut works with. App 2.1 accepts every version up to 2.1.
+Send the key in the `Authorization` header. The Shortcut routes also need `ShortcutVersion`, the lowest app version the Shortcut works with. App 2.2 accepts every version up to 2.2.
 
 **Shortcut routes**
 
