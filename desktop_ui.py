@@ -38,7 +38,6 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(BASE_DIR, 'web')
 STATIC_DIR = os.path.join(BASE_DIR, 'static')
 
-SHORTCUT_URL = 'https://www.icloud.com/shortcuts/87c14547b1de4195b903ce1d18495c2f'
 GITHUB_URL = 'https://github.com/vinitgirdhar/Airdrop'
 # pywebview evaluates its bridge calls with eval(), so that has to stay allowed.
 DESKTOP_CSP = (
@@ -157,19 +156,20 @@ class Api:
             del result['items']
         return result
 
-    def pairing(self, use_ip: bool = False) -> dict:
+    def _page(self, use_ip: bool) -> str:
+        """Address of the phone page. The key sits in the fragment, which browsers never put in a request."""
         network = self._network()
         host = network['ip'] if use_ip else f'{self._config.device_id}.local'
         # The port in use now. A changed one in Settings only starts working after a restart.
-        address = f"http://{host}:{network['port']}"
-        return {
-            'address': f'{address}/app',
-            # The key sits in the fragment, which browsers never put in a request.
-            'qr': _qr(f"{address}/app#k={urllib.parse.quote(self._config.key, safe='')}"),
-        }
+        return f"http://{host}:{network['port']}/app#k={urllib.parse.quote(self._config.key, safe='')}"
 
-    def shortcut(self) -> dict:
-        return {'qr': _qr(SHORTCUT_URL)}
+    def pairing(self, use_ip: bool = False) -> dict:
+        page = self._page(use_ip)
+        return {'address': page.partition('#')[0], 'qr': _qr(page)}
+
+    def shortcut(self, use_ip: bool = False) -> dict:
+        """The same page, but it opens with the steps for the iOS Shortcut."""
+        return {'qr': _qr(f'{self._page(use_ip)}&shortcut')}
 
     def thumb(self, item_id: str) -> str | None:
         item = self._hub.get(item_id)

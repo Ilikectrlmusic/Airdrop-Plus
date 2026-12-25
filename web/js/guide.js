@@ -47,7 +47,7 @@ const line = (...content) => h('div', { class: 'line' }, ...content);
 
 function installScene(app) {
   const canvas = h('canvas', { class: 'qr', role: 'img', 'aria-label': t('step1') });
-  app.api.shortcut().then((s) => new QrCanvas(canvas).show(s.qr));
+  app.api.shortcut(app.useIp).then((s) => new QrCanvas(canvas).show(s.qr));
   return { nodes: [h('div', { class: 'scan' }, canvas)], play() {}, spoken: true };
 }
 

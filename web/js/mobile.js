@@ -1,6 +1,7 @@
-import { $, bump, extension, formatSize, formatTime, h, hitsControl, icon, shortLink } from './dom.js';
+import { $, bump, copyText, extension, formatSize, formatTime, h, hitsControl, icon, shortLink } from './dom.js';
 import { t } from './mobile-text.js';
 import { allowSleep, prepareAwake, stayAwake } from './awake.js';
+import { openSetup } from './shortcut.js';
 import { Thread } from './thread.js';
 import { forget, pause, timeLeft, upload } from './upload.js';
 
@@ -119,6 +120,7 @@ async function poll() {
     }
     setLink('live');
     if (data.items) applyItems(data.items);
+    showSetup();
     // The phone was locked or lost the Wi-Fi. The PC is back, so go on without asking.
     if (app.send === 'failed' && app.resumes > 0) {
       app.resumes -= 1;
@@ -195,6 +197,14 @@ $('#pair-form').addEventListener('submit', async (e) => {
 });
 
 window.addEventListener('hashchange', start);
+
+/** The code in the guide on the PC asks for this. The address does too until it is done, as iOS may
+    drop the page while the Shortcuts app is in front. */
+function showSetup() {
+  if (installed || $('#setup').open || !new URLSearchParams(location.hash.slice(1)).has('shortcut')) return;
+  openSetup({ DeviceID: app.name.replace('.local', ''), Key: app.key, Port: location.port });
+}
+$('#setup').addEventListener('close', () => history.replaceState(null, '', `#k=${encodeURIComponent(app.key)}`));
 
 // ---- the puck ----------------------------------------------------------------
 
@@ -432,19 +442,6 @@ $('#fetch').addEventListener('click', async () => {
 });
 
 // ---- from the PC -------------------------------------------------------------------
-
-/** Plain HTTP pages have no clipboard API, so fall back to copying a selection. */
-function copyText(text) {
-  if (navigator.clipboard) return navigator.clipboard.writeText(text).then(() => true, () => false);
-  const area = h('textarea', { readonly: true, style: { position: 'fixed', opacity: '0', 'font-size': '16px' } });
-  area.value = text;
-  document.body.append(area);
-  area.select();
-  area.setSelectionRange(0, text.length);
-  const ok = document.execCommand('copy');
-  area.remove();
-  return Promise.resolve(ok);
-}
 
 const markSaved = (item) => request(`/api/items/${item.id}/saved`, { method: 'POST' }).catch(() => {});
 

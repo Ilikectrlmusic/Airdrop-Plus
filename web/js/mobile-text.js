@@ -55,6 +55,15 @@ const strings = {
   key: 'Key',
   connect: 'Connect',
   wrongKey: 'That key does not match. Check it in Settings on your PC.',
+  setupTitle: 'Set up the iOS Shortcut',
+  setupAdd: 'Add it to your iPhone',
+  setupAddNote: 'Tap Add Shortcut there, then come back here.',
+  addShortcut: 'Get the Shortcut',
+  setupFill: 'Fill in your values',
+  setupFillNote: 'Each button copies a value and opens the Shortcut. Paste it into the list at the top, in place of what is there. Then come back for the next one.',
+  setupUse: 'Share something',
+  setupUseNote: 'In any app, tap Share and choose AirDrop Plus.',
+  done: 'Done',
   noAnswer: 'Your PC did not answer. Check that both devices are on the same Wi-Fi.',
 };
 

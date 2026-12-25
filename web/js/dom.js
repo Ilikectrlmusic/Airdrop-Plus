@@ -74,6 +74,19 @@ export const hitsControl = (event) => event.composedPath().some((node) => node.m
 /** An address the way people read it. */
 export const shortLink = (link) => link.replace(/^https?:\/\/(www\.)?/i, '');
 
+/** Plain HTTP pages have no clipboard API, so fall back to copying a selection. An open dialog locks everything outside it. */
+export function copyText(text) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(text).then(() => true, () => false);
+  const area = h('textarea', { readonly: true, style: { position: 'fixed', opacity: '0', 'font-size': '16px' } });
+  area.value = text;
+  ($('dialog[open]') ?? document.body).append(area);
+  area.select();
+  area.setSelectionRange(0, text.length);
+  const ok = document.execCommand('copy');
+  area.remove();
+  return Promise.resolve(ok);
+}
+
 /** Shrink a row to nothing, then remove it. */
 export async function collapse(row) {
   row.style.overflow = 'hidden';

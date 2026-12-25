@@ -458,6 +458,7 @@ class SettingsTests(unittest.TestCase):
         self.assertTrue(self.api.save({'port': 2000})['restart'])
         with patch('desktop_ui._qr', side_effect=lambda text: text):
             self.assertEqual(self.api.pairing(True)['qr'], 'http://10.0.0.5:1000/app#k=a%26b%2Bc%2541')
+            self.assertEqual(self.api.shortcut()['qr'], 'http://abc123.local:1000/app#k=a%26b%2Bc%2541&shortcut')
 
     def test_theme_is_kept_and_only_a_known_one_is_taken(self):
         self.assertEqual(self.api.boot()['settings']['theme'], 'system')
