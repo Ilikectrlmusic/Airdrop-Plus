@@ -44,6 +44,9 @@
 .frame > .card.faint { top: 252px; opacity: .5; }
 .frame .line { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; }
 .frame .line + .line, .frame .card > strong + .line { border-top: 1px solid var(--rule); }
+.frame .value { display: grid; justify-items: end; min-width: 0; }
+.frame .value > * { grid-area: 1 / 1; max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frame .value s { color: var(--ink-3); text-decoration: none; }
 
 .frame .photo { inset: 0; background: radial-gradient(circle at 68% 42%, #ffe3b0 0 7%, transparent 7.5%), linear-gradient(155deg, transparent 62%, #2b3a67 62.4%), linear-gradient(205deg, transparent 58%, #4a5a94 58.4%), linear-gradient(#5b7fd6, #f2b8a0 62%); }
 .photo .share { position: absolute; left: 14px; bottom: 16px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #fff; color: #12161b; }

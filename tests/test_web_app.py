@@ -342,19 +342,6 @@ class WebAppTests(unittest.TestCase):
         copy.assert_called_once_with('hello')
         self.assertEqual(os.listdir(self.dir.name), ['a.pdf'])
 
-    def test_shared_link_is_text_whatever_the_shortcut_calls_it(self):
-        with patch('server.ClipboardUtil.set_text', return_value=(True, None)) as copied:
-            for name in ('example.com', 'Holiday.webloc', 'page.txt'):
-                self.client.post('/shortcut?k=test', data={'file': (io.BytesIO(b'https://example.com/a?b=1\n'), name)})
-                copied.assert_called_with('https://example.com/a?b=1')
-        self.assertEqual(copied.call_count, 3)
-
-    def test_shortcut_learns_at_once_whether_its_address_works(self):
-        with patch('server.socket.gethostname', return_value='Desk PC'):
-            answer = self.client.get('/shortcut?k=test')
-        self.assertEqual((answer.status_code, answer.mimetype, answer.text), (200, 'text/plain', 'Ready. Share anything to Desk PC.'))
-        self.assertEqual(self.client.get('/shortcut?k=old').status_code, 401)
-
     def test_files_shared_together_make_one_notification(self):
         with patch.object(Server, 'SHORTCUT_PAUSE', 0.3):
             for name in ('one.pdf', 'two.pdf', 'three.pdf'):

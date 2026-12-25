@@ -130,3 +130,7 @@ dialog::backdrop { background: rgb(10 13 17 / .45); animation: fade .25s; }
 .setup li > div > .btn { width: 100%; margin-top: 12px; }
 .setup .btn.done { background: transparent; color: var(--ink-2); }
 .setup .btn.done .icon { stroke-width: 2.5; stroke-dasharray: 30; color: var(--to-pc); animation: draw .5s var(--ease); }
+.value { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; margin-top: 8px; padding: 6px 6px 6px 16px; border-radius: 18px; background: var(--paper); }
+.value span { display: grid; min-width: 0; font-size: 13px; color: var(--ink-2); }
+.value b { font-size: 18px; letter-spacing: .04em; color: var(--ink); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.value .btn { flex: none; min-width: 112px; }
