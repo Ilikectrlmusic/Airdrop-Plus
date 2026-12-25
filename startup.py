@@ -7,6 +7,8 @@ from typing import Optional
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 VALUE_NAME = "AirDrop"
+# AirDrop Plus, the app this one grew from. It listens on the same port, so only one of the two can start.
+OLD_VALUE_NAME = "AirDropPlus"
 # Windows starts the app with this so it waits in the tray instead of opening a window.
 BACKGROUND_FLAG = "--background"
 
@@ -23,9 +25,8 @@ def set_startup_enabled(enabled: bool, entry_script: Optional[str] = None):
     with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
         if enabled:
             winreg.SetValueEx(key, VALUE_NAME, 0, winreg.REG_SZ, _build_startup_command(entry_script))
-            return
         try:
-            winreg.DeleteValue(key, VALUE_NAME)
+            winreg.DeleteValue(key, OLD_VALUE_NAME if enabled else VALUE_NAME)
         except FileNotFoundError:
             pass
 

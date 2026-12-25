@@ -7,7 +7,7 @@ import winreg
 from unittest.mock import patch
 
 from config import DEFAULT_KEY, Config, own_copy
-from startup import VALUE_NAME, repair_startup
+from startup import OLD_VALUE_NAME, VALUE_NAME, repair_startup
 from utils import is_first_copy
 
 SHIPPED = '[config]\nkey = 123456\nsave_path =\nport = 53843\nbasic_notifier = 0\ndevice_id =\n\n[info]\nversion = {}\n'
@@ -95,6 +95,18 @@ class InstalledAppTests(unittest.TestCase):
         self.addCleanup(winreg.DeleteKey, winreg.HKEY_CURRENT_USER, key)
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as made:
             self.assertIn(sys.executable, winreg.QueryValueEx(made, VALUE_NAME)[0])
+
+    def test_only_one_of_the_two_apps_starts_with_windows(self):
+        # Both listen on the same port, so whichever came second would not work.
+        path = f'Software\\AirDrop-test-{uuid.uuid4()}'
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, path) as run, patch('startup.RUN_KEY', path):
+            self.addCleanup(winreg.DeleteKey, winreg.HKEY_CURRENT_USER, path)
+            names = lambda: [winreg.EnumValue(run, i)[0] for i in range(winreg.QueryInfoKey(run)[1])]
+            winreg.SetValueEx(run, OLD_VALUE_NAME, 0, winreg.REG_SZ, 'AirDropPlus.exe')
+            repair_startup(False)
+            self.assertEqual(names(), [OLD_VALUE_NAME])  # not ours to change while this app stays out of it
+            repair_startup(True)
+            self.assertEqual(names(), [VALUE_NAME])
 
     def test_only_one_copy_runs(self):
         name = f'AirDrop-test-{uuid.uuid4()}'

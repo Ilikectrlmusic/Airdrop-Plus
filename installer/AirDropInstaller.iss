@@ -72,5 +72,6 @@ var
   ExitCode: Integer;
 begin
   // The app waits in the tray, and only hides its window when it is asked to close.
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppName}.exe', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
+  // AirDrop Plus, which this one grew from, would keep the port to itself.
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppName}.exe /IM AirDropPlus.exe', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
 end;
