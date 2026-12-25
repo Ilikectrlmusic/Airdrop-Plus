@@ -59,8 +59,11 @@ def _corner(own_handle: int, width: int) -> tuple[int, int]:
 
     def look_for_dock(handle, _):
         # Docks that replace the taskbar lie on top of the work area instead of making it smaller.
-        left, top, right, bottom = win32gui.GetWindowRect(handle)
-        is_on_top = win32gui.GetWindowLong(handle, win32con.GWL_EXSTYLE) & win32con.WS_EX_TOPMOST
+        try:
+            left, top, right, bottom = win32gui.GetWindowRect(handle)
+            is_on_top = win32gui.GetWindowLong(handle, win32con.GWL_EXSTYLE) & win32con.WS_EX_TOPMOST
+        except win32gui.error:
+            return  # closed in the meantime
         if (is_on_top and win32gui.IsWindowVisible(handle) and handle != own_handle
                 and area.bottom - MAX_DOCK_HEIGHT < top < area.bottom <= bottom
                 and left < area.right and right > area.right - width):
@@ -80,6 +83,7 @@ class Popup(INotifier):
         self._lock = threading.RLock()
         self._loaded = False
         self._card: dict | None = None
+        self._on_screen = 0
 
     # ---- what the rest of the app reports --------------------------------
 
@@ -193,6 +197,7 @@ class Popup(INotifier):
             handle, DWMWA_SYSTEMBACKDROP_TYPE, ctypes.byref(none), ctypes.sizeof(none))
         win32gui.SetWindowPos(
             handle, win32con.HWND_TOPMOST, right - width, bottom - height, width, height, win32con.SWP_NOACTIVATE)
+        self._on_screen = self._card['serial']
         win32gui.ShowWindow(handle, win32con.SW_SHOWNOACTIVATE)
         self._window.run_js(f'showCard({json.dumps(self._card)})')
 
@@ -206,5 +211,6 @@ class Popup(INotifier):
 
     def hide_card(self, serial: int) -> None:
         with self._lock:
-            if serial == self._card['serial']:
+            # Not self._card, which may be one that a film kept away. A window left behind would swallow clicks.
+            if serial == self._on_screen:
                 win32gui.ShowWindow(self._handle(), win32con.SW_HIDE)

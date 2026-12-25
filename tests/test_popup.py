@@ -6,7 +6,7 @@ import win32con
 
 from hub import Hub
 from notifier import BasicNotifier
-from popup import MAX_PICTURES, MAX_TEXT_CHARS, Popup
+from popup import MAX_PICTURES, MAX_TEXT_CHARS, Popup, _corner
 
 
 class PopupTests(unittest.TestCase):
@@ -74,10 +74,30 @@ class PopupTests(unittest.TestCase):
             self.popup.hide_card(2)
             gui.ShowWindow.assert_called_with(42, win32con.SW_HIDE)
 
+            self.popup.notify('Third', 'just before a film')
             run_js.reset_mock()
+            gui.ShowWindow.reset_mock()
             full_screen.return_value = True
-            self.popup.notify('Third', 'during a film')
+            self.popup.notify('Fourth', 'during the film')
             run_js.assert_not_called()
+            self.popup.hide_card(3)
+            gui.ShowWindow.assert_called_with(42, win32con.SW_HIDE)
+
+    def test_card_sits_above_a_dock(self):
+        dock, closed = 2, 5
+        windows = {1: (0, 0, 1920, 1080), dock: (1590, 1033, 1921, 1088), 3: (0, 1000, 400, 1080), 4: (1500, 960, 1900, 1080)}
+
+        def work_area(_, __, area, ___):
+            area._obj.right, area._obj.bottom = 1920, 1080
+
+        with patch('popup.win32gui') as gui, patch('popup.ctypes.windll') as windll:
+            windll.user32.SystemParametersInfoW = work_area
+            gui.error = LookupError
+            gui.GetWindowRect = windows.__getitem__
+            gui.GetWindowLong.return_value = win32con.WS_EX_TOPMOST
+            gui.EnumWindows = lambda look, _: [look(handle, None) for handle in (*windows, closed)]
+            # Not above a full screen window, a dock at the other side of the screen, or the card itself.
+            self.assertEqual(_corner(own_handle=4, width=404), (1920, 1033))
 
 
 class NativeTests(unittest.TestCase):
