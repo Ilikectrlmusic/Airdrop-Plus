@@ -104,6 +104,8 @@ Text files (`.txt`, `.rtf`, `.htm`, `.html`) sent with the Shortcut go to the PC
 
 **Does it need the internet?** Only to download. Transfers stay on your Wi-Fi.
 
+**Does it work away from home?** Yes, without any Wi-Fi around. Turn on Personal Hotspot on the iPhone, connect the PC to it and open the page. When the page cannot reach the PC, it says so and connects by itself as soon as both are on the same network. For that the iPhone keeps a copy of the page from the last time it was connected.
+
 **Can it send videos of several gigabytes?** Yes, in both directions. A file from the iPhone travels in pieces. If the phone locks or the Wi-Fi drops, sending goes on where it stopped as soon as the page is open again.
 
 **Do videos keep their full quality?** AirDrop never changes a file. iOS does, though: it may convert a video that you pick from Photos on any web page. To send the original, share the video to Files first (Share, then Save to Files) and pick it there.
