@@ -459,6 +459,17 @@ class SettingsTests(unittest.TestCase):
         with patch('desktop_ui._qr', side_effect=lambda text: text):
             self.assertEqual(self.api.pairing(True)['qr'], 'http://10.0.0.5:1000/app#k=a%26b%2Bc%2541')
 
+    def test_theme_is_kept_and_only_a_known_one_is_taken(self):
+        self.assertEqual(self.api.boot()['settings']['theme'], 'system')
+        with patch('desktop_ui.set_page_theme') as show:
+            self.assertEqual(self.api.save({'theme': 'dark'})['settings']['theme'], 'dark')
+            self.assertEqual(self.api.save({'theme': 'pink'})['error'], 'save_failed')
+            self.api.save({'startup_notify': True})
+        self.assertEqual([call.args for call in show.call_args_list], [('dark',)])
+        self.assertEqual(Config(self.ini).theme, 'dark')
+        self.config._persist_config_key('theme', 'pink')
+        self.assertEqual(Config(self.ini).theme, 'system')
+
     def test_new_key_takes_back_offered_files(self):
         self.hub.send_files([self.ini])
         self.hub.allow_paths([self.ini])

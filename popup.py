@@ -16,7 +16,7 @@ import webview
 import win32con
 import win32gui
 
-from desktop_ui import Api, DesktopWindow, asset_server, is_openable
+from desktop_ui import Api, DesktopWindow, asset_server, is_openable, theme_from_the_start
 from hub import Hub, is_image_name
 from notifier import INotifier, Notifier
 from utils import is_screen_reader_on
@@ -176,6 +176,7 @@ class Popup(INotifier):
             api.open_item, api.reveal_item, api.thumb, self.copy_item, self.incoming, self.open_app, self.hide_card)
         self._window.events.before_show += self._make_see_through
         self._window.events.before_show += self._watch_front
+        self._window.events.before_show += lambda: theme_from_the_start(self._window, api)
         self._window.events.loaded += self._on_loaded
 
     def _handle(self) -> int:

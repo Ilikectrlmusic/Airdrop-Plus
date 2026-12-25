@@ -5,6 +5,7 @@ settings and local file actions are not reachable from the network.
 """
 import base64
 import ctypes
+import json
 import logging
 import mimetypes
 import os
@@ -61,6 +62,30 @@ def is_openable(path: str) -> bool:
         return False
     mime = mimetypes.guess_type(path)[0] or ''
     return mime == 'application/pdf' or (mime.startswith(OPENABLE_PREFIXES) and mime != 'image/svg+xml')
+
+
+def set_page_theme(theme: str) -> None:
+    """Show both windows in this theme. Their pages see it as the one of Windows, so no style has to know about it."""
+    from System import Action
+
+    # WebView2's own PreferredColorScheme does nothing in private mode, which pywebview runs in.
+    features = [{'name': 'prefers-color-scheme', 'value': '' if theme == 'system' else theme}]
+
+    def paint(form) -> None:
+        # pywebview paints the title bar again on every change in Windows' settings, and asks this first.
+        form.is_dark_theme = type(form).is_dark_theme.__get__(form) if theme == 'system' else lambda: theme == 'dark'
+        browser = form.browser.webview.CoreWebView2
+        if browser:
+            browser.CallDevToolsProtocolMethodAsync('Emulation.setEmulatedMedia', json.dumps({'features': features}))
+
+    for window in webview.windows:
+        if window.native:
+            window.native.Invoke(Action(lambda form=window.native: paint(form)))
+
+
+def theme_from_the_start(window: webview.Window, api: 'Api') -> None:
+    """The browser in the window starts a moment later. Its page then opens in the chosen theme right away."""
+    window.native.browser.webview.CoreWebView2InitializationCompleted += lambda *_: set_page_theme(api._config.theme)
 
 
 def asset_server(page: str) -> flask.Flask:
@@ -161,6 +186,7 @@ class Api:
             'save_path': cfg.save_path,
             'auto_start': cfg.auto_start,
             'startup_notify': cfg.startup_notify,
+            'theme': cfg.theme,
         }
 
     # ---- sending -------------------------------------------------------
@@ -252,6 +278,9 @@ class Api:
                 self._hub.revoke()
             if 'auto_start' in changes:
                 set_startup_enabled(auto_start, self._entry_script)
+            if 'theme' in changes:
+                cfg.set_theme(changes['theme'])
+                set_page_theme(cfg.theme)
         except Exception as e:
             return {'error': 'save_failed', 'detail': str(e)}
         return {'settings': self._settings(), 'restart': cfg.port != old_port}
@@ -335,12 +364,13 @@ class DesktopWindow:
             height=700,
             min_size=(820, 600),
             hidden=hidden,
-            background_color=WINDOW_BG['light'],
+            background_color=WINDOW_BG.get(api._config.theme, WINDOW_BG['light']),
         )
         self._api = api
         api._window = self._window
         self._window.events.closing += self._on_closing
         self._window.events.before_show += self._let_windows_shut_down
+        self._window.events.before_show += lambda: theme_from_the_start(self._window, api)
         self._window.events.loaded += self._on_loaded
 
     def _on_loaded(self):

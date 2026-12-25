@@ -12,6 +12,8 @@ DEFAULT_KEY = '123456'
 # No 0/o, 1/l/i: people retype this on a phone.
 KEY_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 KEY_LENGTH = 8
+# 'system' follows Windows.
+THEMES = ('system', 'light', 'dark')
 
 
 def own_copy(shipped_path: str) -> str:
@@ -51,6 +53,8 @@ class Config:
         self.show_icon = self.config.get('config', 'show_icon', fallback='1').strip() != '0'
 
         self.auto_start = self.config.get('config', 'auto_start', fallback='1').strip() != '0'
+        theme = self.config.get('config', 'theme', fallback='').strip().lower()
+        self.theme = theme if theme in THEMES else THEMES[0]
         self.phone_name = self.config.get('config', 'phone_name', fallback='').strip()
         self.device_id = self.config.get('config', 'device_id', fallback='').strip().lower()
         self.is_first_run = not self._is_valid_device_id(self.device_id)
@@ -100,6 +104,12 @@ class Config:
         normalized = bool(enabled)
         self._persist_config_key('startup_notify', '1' if normalized else '0')
         self.startup_notify = normalized
+
+    def set_theme(self, theme: str):
+        if theme not in THEMES:
+            raise ValueError(f'unknown theme {theme}')
+        self._persist_config_key('theme', theme)
+        self.theme = theme
 
     def set_key(self, key: str):
         normalized = (key or '').strip()
