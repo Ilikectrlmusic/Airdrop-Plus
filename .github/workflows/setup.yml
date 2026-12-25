@@ -1,0 +1,52 @@
+# Builds the setup file and tries it on a clean Windows: install, start, update, remove.
+# A tag with a version number, such as 2.0, publishes it as a release too.
+name: Setup file
+
+on:
+  push:
+    paths-ignore: ['site/**', '**.md']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests
+      - run: ./scripts/build_exe.ps1
+      - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp installer\AirDropInstaller.iss'
+      - run: ./installer/test_setup.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: setup
+          path: dist/installer/AirDrop-Setup.exe
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: setup
+      - run: gh release create "$GITHUB_REF_NAME" AirDrop-Setup.exe --verify-tag --title "AirDrop $GITHUB_REF_NAME" --notes "$NOTES"
+        env:
+          NOTES: |
+            Download **AirDrop-Setup.exe** and open it. It needs Windows 10 or 11 (64-bit) and no administrator.
+
+            The file is not signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
+
+            An update keeps your settings and the paired phone.
