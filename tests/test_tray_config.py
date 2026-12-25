@@ -73,7 +73,7 @@ class ShortcutCompatibilityTests(unittest.TestCase):
                 self.assertEqual(self.request(version).status_code, 200)
 
     def test_newer_minimum_rejected(self):
-        for version in ['1.7.1', '1.8', '1.10', '2.0', '2.1', '2.2', '2.3']:
+        for version in ['1.7.1', '1.8', '1.10', '2.0', '2.1', '2.2', '2.3', '2.4']:
             with self.subTest(version=version):
                 self.assertEqual(self.request(version).status_code, 400)
 
