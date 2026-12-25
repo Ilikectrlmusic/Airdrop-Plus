@@ -24,6 +24,7 @@ from waitress.server import create_server
 from clipboard import ClipboardType, ClipboardUtil
 from config import Config
 from hub import Hub, is_image_name, thumbnail
+from log import log
 from notifier import INotifier
 from result import Result
 from uploads import Uploads, WrongPlace, part_name
@@ -544,6 +545,10 @@ class Server:
 
         @self.blueprint.route('/api/state')
         def api_state():
+            opened = request.args.get('opened', '')
+            if re.fullmatch(r'\d{1,8}(,\d{1,8}){6}', opened):
+                log.info('The phone opened the page: drawn after %s ms, here after %s ms (name %s ms, %s bytes sent), '
+                         'connected after %s ms (name %s ms), loaded again %s', *opened.split(','))
             rev, items = self.hub.items_for_phone()
             data = {
                 'rev': str(rev), 'build': self._build,

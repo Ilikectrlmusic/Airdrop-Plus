@@ -1,6 +1,7 @@
 import { $, bump, copyText, extension, formatSize, formatTime, h, hitsControl, icon, shortLink } from './dom.js';
 import { t } from './mobile-text.js';
 import { allowSleep, prepareAwake, stayAwake } from './awake.js';
+import { drawStartPicture, openingTimes } from './opening.js';
 import { openSetup } from './shortcut.js';
 import { Thread } from './thread.js';
 import { forget, pause, timeLeft, upload } from './upload.js';
@@ -25,6 +26,7 @@ const app = {
   items: null,
   misses: 0,
   heard: false, // from the PC, since the page was opened
+  opened: null, // how long that took, until the PC knows
   queue: [],
   total: 0,
   sentCount: 0,
@@ -99,12 +101,13 @@ let pollTimer;
 async function poll() {
   clearTimeout(pollTimer);
   try {
-    const response = await request(`/api/state?rev=${app.rev}`);
+    const response = await request(`/api/state?rev=${app.rev}${app.opened ?? ''}`);
     if (response.status === 401) return showPairing(t('wrongKey'));
     const { data } = await response.json();
     if (isOutdated(data.build)) return location.reload();
     app.misses = 0;
     app.heard = true;
+    app.opened = app.opened === null ? `&opened=${openingTimes()}` : ''; // goes along once, with the next question
     app.rev = data.rev;
     if (installed && String(data.hosts) !== app.hosts) {
       app.hosts = String(data.hosts);
@@ -590,3 +593,4 @@ setSend('idle');
 idleHint();
 expectPc();
 start();
+if (isApple && !installed) drawStartPicture().catch(() => {}); // without it iOS shows an empty screen for a moment, as ever

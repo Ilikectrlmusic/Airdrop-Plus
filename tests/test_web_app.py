@@ -342,6 +342,15 @@ class WebAppTests(unittest.TestCase):
         copy.assert_called_once_with('hello')
         self.assertEqual(os.listdir(self.dir.name), ['a.pdf'])
 
+    def test_log_says_how_long_the_phone_took_to_open_the_page(self):
+        with self.assertLogs('airdrop') as log:
+            self.client.get('/api/state?opened=180,3,0,0,5030,5010,0', headers=KEY)
+        self.assertIn('drawn after 180 ms', log.output[0])
+        self.assertIn('connected after 5030 ms (name 5010 ms)', log.output[0])
+        with self.assertNoLogs('airdrop'):
+            for made_up in ('', '1,2', '1,2,3,4,5,6,x', '1,2,3,4,5,6,7%0AINFO fake'):
+                self.client.get(f'/api/state?opened={made_up}', headers=KEY)
+
     def test_files_shared_together_make_one_notification(self):
         with patch.object(Server, 'SHORTCUT_PAUSE', 0.3):
             for name in ('one.pdf', 'two.pdf', 'three.pdf'):
