@@ -5,6 +5,7 @@ import io
 import os
 import re
 import socket
+import ssl
 import tempfile
 import threading
 import time
@@ -341,6 +342,15 @@ class WebAppTests(unittest.TestCase):
                 self.assertEqual(self.shortcut('Text.txt', key=self.server.config.key).text, 'Text is on Desk PC')
         copy.assert_called_once_with('hello')
         self.assertEqual(os.listdir(self.dir.name), ['a.pdf'])
+
+    def test_https_is_refused_at_once(self):
+        # Safari tries https first. Without an answer it waits seconds before it takes http, with an empty screen.
+        listener = self.server.listen('127.0.0.1', 0)
+        self.addCleanup(listener.close)
+        threading.Thread(target=listener.run, daemon=True).start()
+        with socket.create_connection(('127.0.0.1', listener.effective_port), timeout=1) as phone, self.assertLogs('airdrop'):
+            with self.assertRaisesRegex(ssl.SSLError, 'HANDSHAKE_FAILURE'):
+                ssl.create_default_context().wrap_socket(phone, server_hostname='k3x9ab.local')
 
     def test_phone_page_needs_nothing_that_safari_15_lacks(self):
         for path in Path('web/js').glob('*.js'):

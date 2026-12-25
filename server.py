@@ -34,6 +34,8 @@ WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
 # Types the phone may render in the page. SVG and HTML stay downloads: they can carry scripts.
 INLINE_IMAGE_TYPES = {'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp', 'image/heic', 'image/heif'}
 LARGE_PREVIEW = 1280
+# The first byte of a try with https, and the answer that this ends here (RFC 8446: fatal alert, handshake_failure).
+HTTPS_HELLO, HTTPS_REFUSED = b'\x16', bytes([21, 3, 3, 0, 2, 2, 40])
 KEEP_SECONDS = 365 * 24 * 3600
 WEB_CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 
@@ -266,6 +268,16 @@ class Server:
 
         class Channel(HTTPChannel):
             parser_class = Parser
+
+            def received(self, data):
+                # Safari tries https first and takes http once that fails. Waitress would go on waiting for a request,
+                # and the phone shows an empty screen until it gives up after some seconds.
+                if self.request is None and data.startswith(HTTPS_HELLO):
+                    log.info('Refused https, so that the phone goes on with http')
+                    self.send(HTTPS_REFUSED)
+                    self.handle_close()
+                    return False
+                return super().received(data)
 
         server = create_server(
             self.app,
