@@ -106,7 +106,7 @@ The folder, startup options, key and port are in Settings; the rest is only in t
 
 - The key travels over plain HTTP. Use networks you trust, as anyone able to watch the traffic can read it.
 - The pairing code contains the key. Create a new key in Settings if someone else has scanned it. Phones then have to pair again.
-- "Allow phones through Windows Firewall" switches off the rules that block AirDrop and adds one that lets phones in, on every network. The rule belongs to the program that runs the app. From source that program is `python.exe` itself, so use the packaged app on public Wi-Fi.
+- "Allow phones through Windows Firewall" turns the rules that block AirDrop into ones that let phones in, or adds one, on every network. Windows asks you first, and only its own `netsh` gets administrator rights, never AirDrop. The rule belongs to the program that runs the app. From source that program is `python.exe` itself, so use the packaged app on public Wi-Fi.
 - The phone can only download what the PC offered: files you added in the window or copied to the clipboard.
 
 ## API

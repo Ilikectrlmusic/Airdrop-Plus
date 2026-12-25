@@ -7,7 +7,7 @@ import urllib.request
 
 from config import Config, own_copy
 from desktop_ui import Api, DesktopWindow, bring_to_front, running_window, tray_icon
-from firewall import configure_network_permission, is_blocked
+from firewall import is_blocked
 from hub import Hub, clear_clipboard_images
 import utils
 from mdns import MdnsAdvertiser
@@ -15,30 +15,9 @@ from notifier import INotifier, create_notifier
 from popup import Popup
 from server import Server
 from startup import BACKGROUND_FLAG, repair_startup
-from win_elevate import ELEVATED_TASK_FLAG, TASK_CONFIGURE_FIREWALL
 
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-
-
-def _handle_elevated_task_mode():
-    if len(sys.argv) < 3 or sys.argv[1] != ELEVATED_TASK_FLAG:
-        return
-
-    task_name = sys.argv[2]
-    try:
-        if task_name == TASK_CONFIGURE_FIREWALL:
-            if len(sys.argv) != 4:
-                raise ValueError("Invalid arguments for elevated firewall setup.")
-            configure_network_permission(sys.argv[3])
-            sys.exit(0)
-
-        raise ValueError(f"Unknown elevated task: {task_name}")
-    except Exception:
-        sys.exit(1)
-
-
-_handle_elevated_task_mode()
 
 
 def _choose_notifier() -> INotifier:
