@@ -119,6 +119,12 @@ class WebAppTests(unittest.TestCase):
                 self.assertTrue(path == '/app' or path.startswith(f'/web/{build}/'))
         self.assertEqual(self.state(f"?rev={self.state()['rev']}")['build'], build)
 
+    def test_phone_page_loads_no_video_before_a_tap(self):
+        """Safari counts a video as part of the page. The home screen stays black until the PC sends it, for seconds."""
+        opening, tap = Path('web/js/awake.js').read_text(encoding='utf-8').split('export const prepareAwake')
+        self.assertNotIn('.src', opening)
+        self.assertIn('.src', tap)
+
     def test_an_older_page_still_finds_its_parts_but_does_not_keep_them(self):
         for path in ('/web/0123abcd/js/mobile.js', '/web/css/base.css'):
             with self.subTest(path), self.client.get(path) as answer:
