@@ -1,7 +1,8 @@
 # -*- mode: python ; coding: utf-8 -*-
+import re
 from configparser import ConfigParser
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 from PyInstaller.utils.win32.versioninfo import (
     FixedFileInfo, StringFileInfo, StringStruct, StringTable, VarFileInfo, VarStruct, VSVersionInfo)
 
@@ -24,13 +25,19 @@ version_info = VSVersionInfo(
     ],
 )
 
+# The licences of the bundled packages have to travel with them.
+with open('requirements.txt', encoding='utf-8') as f:
+    packages = [re.split('[=<>~]', line)[0] for line in f if line.strip()]
+licences = [('LICENSE', '.'), *(item for package in packages for item in copy_metadata(package, recursive=True))]
+
 
 a = Analysis(
     ['AirDrop.py'],
     pathex=[],
     binaries=[],
     # The webview scripts are the bridge between the window and Python; without them the window stays blank.
-    datas=[('config/config.ini', 'config'), ('static', 'static'), ('web', 'web'), *collect_data_files('webview', subdir='js')],
+    datas=[('config/config.ini', 'config'), ('static', 'static'), ('web', 'web'),
+           *collect_data_files('webview', subdir='js'), *licences],
     # zeroconf is compiled, so PyInstaller cannot see what its modules import.
     hiddenimports=['waitress', *collect_submodules('zeroconf')],
     hookspath=['hooks'],
@@ -51,7 +58,7 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,
     console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
@@ -66,7 +73,6 @@ coll = COLLECT(
     a.binaries,
     a.datas,
     strip=False,
-    upx=True,
-    upx_exclude=[],
+    upx=False,
     name='AirDrop',
 )
