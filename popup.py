@@ -131,7 +131,7 @@ class Popup(INotifier):
         self._show({
             'kind': 'files',
             'ids': ids,
-            'images': [item['id'] for item in items if item['kind'] == 'image'][-MAX_PICTURES:],
+            'images': [item['id'] for item in items if item['media']][-MAX_PICTURES:],
             'photos': all(is_image_name(item['name']) for item in items),
             'name': last['name'],
             'size': sum(item['size'] for item in items),

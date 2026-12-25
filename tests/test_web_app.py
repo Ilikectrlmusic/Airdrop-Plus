@@ -19,7 +19,8 @@ from PIL import Image
 from clipboard import ClipboardUtil
 from config import DEFAULT_KEY, Config
 from desktop_ui import Api
-from hub import Hub, find_link
+from hub import Hub, find_link, media_of, thumbnail
+from preview import windows_preview
 from server import Server
 
 KEY = {'Authorization': 'test', 'ShortcutVersion': '1.5'}
@@ -114,6 +115,29 @@ class WebAppTests(unittest.TestCase):
         self.hub.send_files([self.png()])
         r = self.client.get(f"/dl/{self.state()['items'][0]['id']}/thumb")
         self.assertEqual(max(Image.open(io.BytesIO(r.data)).size), 160)
+
+    def test_large_preview_is_larger(self):
+        self.hub.send_files([self.png()])
+        r = self.client.get(f"/dl/{self.state()['items'][0]['id']}/thumb?large=1")
+        self.assertEqual(Image.open(io.BytesIO(r.data)).size, (400, 300))
+
+    def test_media_is_known_by_name(self):
+        for name, media in {'a.MOV': 'video', 'b.mkv': 'video', 'c.heic': 'image', 'd.dng': 'image', 'e.mp3': 'audio',
+                            'f.pdf': 'document', 'g.ipa': '', 'h.hcl': '', 'i.lnk': '', 'no ending': ''}.items():
+            with self.subTest(name):
+                self.assertEqual(media_of(name), media)
+
+    def test_windows_draws_what_pillow_cannot_and_only_for_media(self):
+        drawn = Image.new('RGB', (160, 90), 'blue')
+        with patch('hub.windows_preview', return_value=drawn) as draw:
+            self.assertTrue(thumbnail(self.file('film.mov')))
+            self.assertIsNone(thumbnail(self.file('shortcut.lnk')))
+            self.assertTrue(thumbnail(self.png('own.png')))
+            self.assertEqual(draw.call_count, 1)
+
+    def test_a_file_without_a_preview_is_no_error(self):
+        self.assertIsNone(windows_preview(self.file('broken.mov', b'no film'), 160))
+        self.assertIsNone(windows_preview(os.path.join(self.dir.name, 'missing.mov'), 160))
 
     def test_web_upload_keeps_text_files_as_files(self):
         self.client.post('/file/send/list', data={'file_list': 'n.csv'}, headers=KEY)

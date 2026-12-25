@@ -19,7 +19,7 @@ from waitress.server import create_server
 
 from clipboard import ClipboardType, ClipboardUtil
 from config import Config
-from hub import Hub, thumbnail
+from hub import Hub, is_image_name, thumbnail
 from notifier import INotifier
 from result import Result
 import utils
@@ -27,11 +27,7 @@ import utils
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
 # Types the phone may render in the page. SVG and HTML stay downloads: they can carry scripts.
 INLINE_IMAGE_TYPES = {'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp', 'image/heic', 'image/heif'}
-# Windows may know other names for these, which Safari does not play.
-for extension, mime in {'.mov': 'video/quicktime', '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4',
-                        '.aac': 'audio/aac', '.wav': 'audio/wav'}.items():
-    mimetypes.add_type(mime, extension)
-
+LARGE_PREVIEW = 1280
 WEB_CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 
 
@@ -146,6 +142,17 @@ class Server:
         else:
             self._notify('The text was not copied', msg)
         return success, msg
+
+    def _file_arrived(self, path: str, batch: int) -> None:
+        """A whole file is here. With `batch`, tell about this many files, as it was the last one."""
+        mark_if_program(path)
+        name = os.path.basename(path)
+        is_picture = is_image_name(name) and thumbnail(path)
+        item = self.hub.add('in', 'image' if is_picture else 'file', name, path=path, size=os.path.getsize(path))
+        self._arrived = (*self._arrived, item)
+        self.hub.step_incoming()
+        if batch > 0:
+            self._submit_notify(self.notifier.show_received, self._arrived[-batch:])
 
     def _write_upload_stream(self, file_stream, file_path: str, head_bytes: bytes):
         with open(file_path, 'wb') as f:
@@ -395,17 +402,8 @@ class Server:
             new_filename = utils.avoid_duplicate_filename(self.config.save_path, filename)
             file_path = os.path.join(self.config.save_path, new_filename)
             self._write_upload_stream(file.stream, file_path, buffered_bytes)
-            mark_if_program(file_path)
-            item = self.hub.add('in', 'image' if thumbnail(file_path) else 'file', new_filename,
-                                path=file_path, size=os.path.getsize(file_path))
-            self._arrived = (*self._arrived, item)
-            self.hub.step_incoming()
-
-            if notify_content != '':
-                # Never more than the phone names, in case it did not announce this transfer.
-                newest = self._arrived[-len(notify_content.splitlines()):]
-                self._submit_notify(self.notifier.show_received, newest)
-
+            # Never more than the phone names, in case it did not announce this transfer.
+            self._file_arrived(file_path, batch=len(notify_content.splitlines()))
             return Result.success(msg='Sent successfully')
 
         @self.blueprint.route('/file/receive', methods=['POST'])
@@ -532,7 +530,8 @@ class Server:
 
         @self.web.route('/dl/<item_id>/thumb')
         def download_thumb(item_id: str):
-            data = thumbnail(self._offered_file(item_id)['path'])
+            size = {'size': LARGE_PREVIEW} if request.args.get('large') else {}
+            data = thumbnail(self._offered_file(item_id)['path'], **size)
             if data is None:
                 flask.abort(404)
             return Response(data, mimetype='image/jpeg')

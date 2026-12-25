@@ -367,8 +367,9 @@ function copyText(text) {
 
 const markSaved = (item) => request(`/api/items/${item.id}/saved`, { method: 'POST' }).catch(() => {});
 
-/** Safari plays these on the page itself, while they load. */
-const plays = (item) => item.kind === 'file' && /\.(mov|mp4|m4v|mp3|m4a|aac|wav)$/i.test(item.name);
+/** Safari shows or plays these on the page itself, while they load. */
+const plays = (item) => /\.(mov|mp4|m4v|mp3|m4a|aac|wav|flac)$/i.test(item.name);
+const canView = (item) => item.media === 'image' || (item.kind === 'file' && plays(item));
 
 function copyButton(item, small) {
   const done = item.status === 'saved' && !item.only_link;
@@ -402,13 +403,15 @@ function saveLink(item) {
 
 function buildRow(item) {
   const isText = item.kind === 'text';
-  const isImage = item.kind === 'image';
-  const canView = isImage || plays(item);
-  const face = h(canView ? 'button' : 'div', { class: 'face', 'aria-label': canView ? t('view') : null, onclick: canView && (() => view(item)) },
+  const opens = canView(item);
+  const face = h(opens ? 'button' : 'div', { class: 'face', 'aria-label': opens ? t('view') : null, onclick: opens && (() => view(item)) },
     isText ? icon(item.only_link ? 'link' : 'text') : h('span', { class: 'ext' }, extension(item.name) || icon('file')));
-  if (isImage) {
+  if (item.media) {
     const image = h('img', { src: `/dl/${item.id}/thumb`, alt: '' });
-    image.addEventListener('load', () => face.replaceChildren(image));
+    image.addEventListener('load', () => {
+      face.replaceChildren(image);
+      face.classList.toggle('film', item.media === 'video');
+    });
   }
   const time = formatTime(item.ts);
   const title = item.only_link ? shortLink(item.link) : isText ? item.text.trim().slice(0, 300) : item.name;
@@ -418,7 +421,7 @@ function buildRow(item) {
     h('div', { class: 'item-actions' }, rowActions(item)));
   row.addEventListener('click', (e) => {
     if (hitsControl(e) || String(getSelection())) return;
-    if (plays(item)) view(item);
+    if (opens && item.kind !== 'image') view(item);
     else $('.item-actions > *', row).click();
   });
   return row;
@@ -443,17 +446,38 @@ function applyItems(items) {
 }
 
 const viewer = $('#viewer');
+const large = (item) => `/dl/${item.id}/thumb?large=1`;
+
 function view(item) {
-  const media = plays(item);
-  $('#viewer-image').hidden = $('#viewer-hint').hidden = media;
-  $('#viewer-media').hidden = !media;
-  $(media ? '#viewer-media' : '#viewer-image').src = `/dl/${item.id}?inline=1`;
-  $('#viewer-save').replaceWith(h('a', { id: 'viewer-save', class: 'btn', href: `/dl/${item.id}`, download: item.name }, t('save')));
+  const media = item.media !== 'image';
+  if (media) {
+    $('#viewer-media').poster = large(item);
+    $('#viewer-media').onerror = () => showPicture(item, large(item), 'cannotPlay');
+    $('#viewer-media').src = `/dl/${item.id}?inline=1`;
+    $('#viewer-media').hidden = false;
+    $('#viewer-image').hidden = true;
+    $('#viewer-hint').textContent = item.media === 'video' ? t('videoToPhotos') : '';
+  } else {
+    // Raw photos and the like only have the picture Windows makes of them.
+    showPicture(item, item.kind === 'image' ? `/dl/${item.id}?inline=1` : large(item), item.kind === 'image' ? 'hold' : 'previewOnly');
+    if (item.kind === 'image') markSaved(item);
+  }
+  $('#viewer-save').replaceChildren(saveLink(item));
   viewer.showModal();
-  if (!media) markSaved(item);
 }
+
+function showPicture(item, src, note) {
+  const image = $('#viewer-image');
+  image.onerror = () => { image.onerror = null; image.src = large(item); };
+  image.src = src;
+  image.hidden = false;
+  $('#viewer-media').hidden = true;
+  $('#viewer-hint').textContent = t(note);
+}
+
 $('#viewer-close').addEventListener('click', () => viewer.close());
 viewer.addEventListener('close', () => {
+  $('#viewer-media').onerror = $('#viewer-image').onerror = null;
   $('#viewer-image').removeAttribute('src');
   $('#viewer-media').removeAttribute('src');
   $('#viewer-media').load(); // stops the sound and the download
@@ -468,7 +492,7 @@ if (parseFloat(navigator.userAgent.match(/Version\/(\d+\.\d+)/)?.[1]) >= 27.2) {
 }
 
 for (const [id, key] of [['#pc-name', 'yourPc'], ['#pc-note', 'connecting'], ['#write', 'write'], ['#fetch', 'fetch'],
-  ['#inbox-title', 'inbox'], ['#composer-cancel', 'cancel'], ['#composer-send', 'send'], ['#viewer-hint', 'hold'], ['#viewer-save', 'save'],
+  ['#inbox-title', 'inbox'], ['#composer-cancel', 'cancel'], ['#composer-send', 'send'], 
   ['#pair-title', 'pairTitle'], ['#pair-body', 'pairBody'], ['#pair-label', 'key'], ['#pair-go', 'connect']]) {
   $(id).textContent = t(key);
 }

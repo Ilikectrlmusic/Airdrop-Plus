@@ -6,6 +6,7 @@ every change replaces the item with a new dict and bumps `rev`.
 import base64
 import functools
 import io
+import mimetypes
 import os
 import re
 import secrets
@@ -17,6 +18,8 @@ import urllib.parse
 from typing import Callable
 
 from PIL import Image, ImageOps
+
+from preview import windows_preview
 
 MAX_ITEMS = 500
 MAX_TEXT_CHARS = 200_000
@@ -30,6 +33,14 @@ THUMBNAIL_FORMATS = ('JPEG', 'PNG', 'GIF', 'WEBP', 'BMP')
 CLIPBOARD_DIR = os.path.join(tempfile.gettempdir(), 'AirDrop')
 IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.heic', '.heif'}
 
+# Windows may know other names for these, which Safari does not play, or none at all.
+MEDIA_TYPES = {
+    '.mov': 'video/quicktime', '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mkv': 'video/x-matroska',
+    '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.wav': 'audio/wav', '.flac': 'audio/flac',
+    '.heic': 'image/heic', '.heif': 'image/heif', '.webp': 'image/webp',
+}
+for _extension, _type in MEDIA_TYPES.items():
+    mimetypes.add_type(_type, _extension)
 
 # Without the characters no address may contain, so nothing can slip into the browser's command line.
 WEB_LINK = re.compile(r'(?<![A-Za-z0-9_@.])(?:https?://|www\.(?=\w))[^\s"<>\\^`{|}]+', re.IGNORECASE)
@@ -37,6 +48,15 @@ WEB_LINK = re.compile(r'(?<![A-Za-z0-9_@.])(?:https?://|www\.(?=\w))[^\s"<>\\^`{
 
 def is_image_name(name: str) -> bool:
     return os.path.splitext(name)[1].lower() in IMAGE_EXTENSIONS
+
+
+def media_of(name: str) -> str:
+    """'image', 'video', 'audio' or 'document' for files worth a look inside, '' for all others."""
+    mime = mimetypes.guess_type(name)[0] or ''
+    if mime == 'application/pdf':
+        return 'document'
+    major = mime.split('/')[0]
+    return major if major in ('image', 'video', 'audio') else ''
 
 
 def find_link(text: str) -> tuple[str, bool]:
@@ -60,8 +80,7 @@ def find_link(text: str) -> tuple[str, bool]:
     return (link, found == text) if host else ('', False)
 
 
-@functools.lru_cache(maxsize=128)
-def _thumbnail(path: str, _mtime: float, size: int) -> bytes | None:
+def _read_image(path: str, size: int) -> Image.Image | None:
     try:
         with Image.open(path, formats=THUMBNAIL_FORMATS) as img:
             if img.format not in ('JPEG', 'MPO') and img.width * img.height > MAX_FULL_DECODE_PIXELS:
@@ -69,16 +88,25 @@ def _thumbnail(path: str, _mtime: float, size: int) -> bytes | None:
             img.draft('RGB', (size * 2, size * 2))
             thumb = ImageOps.exif_transpose(img)
             thumb.thumbnail((size, size))
-            out = io.BytesIO()
-            thumb.convert('RGB').save(out, format='JPEG', quality=82)
-            return out.getvalue()
+            return thumb.convert('RGB')
     except Exception:
-        # HEIC, corrupt or oversized images: the UI shows a file glyph instead.
+        return None  # HEIC, corrupt or oversized
+
+
+@functools.lru_cache(maxsize=128)
+def _thumbnail(path: str, _mtime: float, size: int) -> bytes | None:
+    thumb = (_read_image(path, size) if is_image_name(path) else None) or windows_preview(path, size)
+    if thumb is None:
         return None
+    out = io.BytesIO()
+    thumb.save(out, format='JPEG', quality=82)
+    return out.getvalue()
 
 
 def thumbnail(path: str, size: int = 160) -> bytes | None:
-    if not path or not is_image_name(path):
+    """A small JPEG of a photo, video, song cover or PDF. None when there is nothing to show."""
+    # Only for these: Windows follows what is inside a shortcut file, for example.
+    if not path or not media_of(path):
         return None
     try:
         return _thumbnail(path, os.path.getmtime(path), size)
@@ -116,6 +144,7 @@ class Hub:
             'id': secrets.token_urlsafe(16),
             'dir': direction,
             'kind': kind,
+            'media': media_of(name) if kind != 'text' else '',
             'name': name,
             'path': path,
             'text': text[:MAX_TEXT_CHARS],

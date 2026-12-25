@@ -314,12 +314,16 @@ function buildRow(item) {
     if (e.detail > 1 || hitsControl(e) || String(getSelection())) return;
     $('.item-actions button', row).click();
   });
-  loadThumb(item).then((src) => src && $('.face > .ext', row)?.replaceWith(h('img', { src, alt: '' })));
+  loadThumb(item).then((src) => {
+    if (!src) return;
+    $('.face > .ext', row)?.replaceWith(h('img', { src, alt: '' }));
+    $('.face', row).classList.toggle('film', item.media === 'video');
+  });
   return row;
 }
 
 function loadThumb(item) {
-  if (item.kind !== 'image') return Promise.resolve(null);
+  if (!item.media) return Promise.resolve(null);
   if (!thumbs.has(item.id)) thumbs.set(item.id, app.api.thumb(item.id));
   return thumbs.get(item.id);
 }
