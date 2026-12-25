@@ -5,10 +5,12 @@ import mimetypes
 import os
 import queue
 import re
+import shutil
 import socket
 import threading
 import time
 import traceback
+import urllib.parse
 
 import flask
 from flask import Blueprint, Response, redirect, request, send_from_directory
@@ -22,6 +24,7 @@ from config import Config
 from hub import Hub, is_image_name, thumbnail
 from notifier import INotifier
 from result import Result
+from uploads import Uploads, WrongPlace, part_name
 import utils
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
@@ -89,6 +92,7 @@ class Server:
         self.notifier = notifier
         self.hub = hub or Hub()
         self._last_key_toast = float('-inf')
+        self.uploads = Uploads()
         # The files of the running transfer.
         # ponytail: one phone sends at a time. With two, one card can name files of both; a tuple per phone would fix it.
         self._arrived: tuple[dict, ...] = ()
@@ -185,13 +189,18 @@ class Server:
                 # so large uploads have to prove the key while only the headers are in.
                 super().parse_header(header_plus)
                 if key_matches(self.headers.get('AUTHORIZATION'), server_config.key):
-                    if self.path == '/file/send':
+                    if self.path in ('/file/send', '/api/upload') and self.content_length:
                         hub.follow_upload(self.progress)
                 elif self.chunked or self.content_length > limit:
                     raise ParsingError('Key mismatch')
 
             def progress(self) -> float:
-                return min(1.0, self.body_bytes_received / self.content_length) if self.content_length else 0.0
+                query = dict(urllib.parse.parse_qsl(self.query))  # a piece says where it belongs
+                try:
+                    before, size = int(query.get('offset', 0)), int(query.get('size', self.content_length))
+                    return max(0.0, min(1.0, (before + self.body_bytes_received) / size))
+                except (ValueError, ZeroDivisionError):
+                    return 0.0
 
         class Channel(HTTPChannel):
             parser_class = Parser
@@ -488,6 +497,31 @@ class Server:
         def api_clipboard():
             if not self.hub.send_clipboard(ClipboardUtil):
                 return Result.error(msg='Windows clipboard is empty', code=404)
+            return Result.success()
+
+        @self.blueprint.route('/api/upload', methods=['GET', 'PUT', 'DELETE'])
+        def api_upload():
+            name = self.sanitize_upload_filename(request.args.get('name', '')) or 'untitled.bin'
+            size, offset = (request.args.get(key, type=int) for key in ('size', 'offset'))
+            if size is None or size < 0:
+                return Result.error(msg='Missing size', code=400)
+            folder, part = self.config.save_path, part_name(name, size, request.args.get('modified', ''))
+            if request.method == 'GET':
+                return Result.success(data=self.uploads.progress(folder, part))
+            if request.method == 'DELETE':
+                self.uploads.forget(folder, part)
+                return Result.success()
+
+            if offset is None or offset < 0 or offset + (request.content_length or 0) > size:
+                return Result.error(msg='Wrong size', code=400)
+            if shutil.disk_usage(folder).free < size - offset:
+                return Result.error(msg='Not enough space on the PC', code=507)
+            try:
+                path = self.uploads.append(folder, part, name, size, offset, request.stream)
+            except WrongPlace:
+                return Result.error(msg='Another piece is next', code=409)
+            if path:
+                self._file_arrived(path, batch=request.args.get('batch', 0, type=int))
             return Result.success()
 
         @self.blueprint.route('/api/upload/stopped', methods=['POST'])

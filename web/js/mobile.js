@@ -1,10 +1,13 @@
 import { $, bump, extension, formatSize, formatTime, h, hitsControl, icon, shortLink } from './dom.js';
 import { t } from './mobile-text.js';
+import { allowSleep, prepareAwake, stayAwake } from './awake.js';
 import { Thread } from './thread.js';
+import { forget, pause, timeLeft, upload } from './upload.js';
 
 const POLL_MS = 2000;
 const TIMEOUT_MS = 4000;
 const PULL_TO_PICK = 64;
+const RESUMES = 5; // in a row, without any piece arriving in between
 const KEY_STORE = 'airdrop-key';
 
 const app = {
@@ -20,8 +23,9 @@ const app = {
   queue: [],
   total: 0,
   sentCount: 0,
-  request: null,
-  stopped: false,
+  abort: new AbortController(),
+  resumes: 0,
+  arrived: 0,
 };
 
 const puck = $('#puck');
@@ -82,6 +86,11 @@ async function poll() {
     if (data.pc) $('#pc-name').textContent = app.pc = data.pc;
     setLink('live');
     if (data.items) applyItems(data.items);
+    // The phone was locked or lost the Wi-Fi. The PC is back, so go on without asking.
+    if (app.send === 'failed' && app.resumes > 0) {
+      app.resumes -= 1;
+      sendQueue();
+    }
   } catch {
     // One slow answer is normal on Wi-Fi, two in a row is an outage. Uploads can hog the line.
     app.misses += 1;
@@ -90,7 +99,11 @@ async function poll() {
   pollTimer = setTimeout(poll, POLL_MS);
 }
 
-document.addEventListener('visibilitychange', () => { if (!document.hidden && app.key) poll(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (app.send === 'sending') stayAwake(); // iOS stops the video when the page is out of sight
+  if (app.key) poll();
+});
 
 // ---- pairing ---------------------------------------------------------------
 
@@ -167,15 +180,16 @@ function idleHint() {
 }
 
 let hintTimer;
-function flashHint(title, note) {
+function flashHint(title, note, ms = 4000) {
   hint(title, note);
   clearTimeout(hintTimer);
-  hintTimer = setTimeout(() => { if (app.send === 'idle') idleHint(); }, 4000);
+  hintTimer = setTimeout(() => { if (app.send === 'idle') idleHint(); }, ms);
 }
 
 function pressPuck() {
-  if (app.send === 'sending') { app.stopped = true; app.request?.abort(); }
-  else if (app.send === 'failed') sendQueue();
+  prepareAwake();
+  if (app.send === 'sending') app.abort.abort();
+  else if (app.send === 'failed') retry();
   else if (app.link === 'live') $('#picker').click();
   else poll();
 }
@@ -223,8 +237,15 @@ $('#picker').addEventListener('change', (e) => {
   app.queue = files;
   app.total = files.length;
   app.sentCount = 0;
-  sendQueue();
+  app.arrived = 0;
+  app.film = files.some((f) => f.type.startsWith('video/'));
+  retry();
 });
+
+function retry() {
+  app.resumes = RESUMES;
+  sendQueue();
+}
 
 async function thumbnailOf(file) {
   if (!file.type.startsWith('image/')) return null;
@@ -235,58 +256,43 @@ async function thumbnailOf(file) {
   return image.naturalWidth ? image : null;
 }
 
-function upload(file, isLast, onprogress) {
-  return new Promise((resolve, reject) => {
-    const form = new FormData();
-    form.append('as_file', '1');
-    form.append('file', file, file.name);
-    // The PC shows its notification when the last file names the whole batch.
-    if (isLast) form.append('notify_content', app.names.join('\n'));
-    const xhr = new XMLHttpRequest();
-    app.request = xhr;
-    xhr.open('POST', '/file/send');
-    for (const [name, value] of Object.entries(headers())) xhr.setRequestHeader(name, value);
-    xhr.upload.onprogress = (e) => e.lengthComputable && onprogress(e.loaded / e.total);
-    xhr.onload = () => (xhr.status === 200 ? resolve() : reject(new Error(String(xhr.status))));
-    xhr.onerror = xhr.onabort = () => reject(new Error('network'));
-    xhr.send(form);
-  });
-}
-
-let wakeLock = null;
 async function sendQueue() {
   setSend('sending');
-  app.stopped = false;
-  app.names = app.queue.map((f) => f.name);
-  navigator.wakeLock?.request('screen').then((lock) => { wakeLock = lock; }).catch(() => {});
+  app.abort = new AbortController();
+  stayAwake();
   try {
     const form = new FormData();
-    form.append('file_list', app.names.join('\n'));
+    form.append('file_list', app.queue.map((f) => f.name).join('\n'));
     const opened = await request('/file/send/list', { method: 'POST', body: form });
-    if (!opened.ok) throw new Error(String(opened.status));
-    while (app.queue.length && !app.stopped) await sendNext();
-    if (app.queue.length) throw new Error('stopped');
+    if (!opened.ok) throw Object.assign(new Error(String(opened.status)), { status: opened.status });
+    const batch = app.queue.length;
+    while (app.queue.length) await sendNext(batch);
     finishSending();
   } catch (error) {
-    thread.dropPacket('upload');
-    const left = app.queue.length;
-    if (app.stopped) {
-      dropQueue();
-      flashHint(t('stopped'), t('stoppedNote', { left }));
-    } else {
-      setSend('failed');
-      hint(t('failed'), t('failedNote', { left }));
-    }
-    console.warn('Upload stopped:', error.message);
+    thread.dropPacket(`upload ${app.queue.length}`);
+    sendingStopped(error);
     request('/api/upload/stopped', { method: 'POST' }).catch(() => {}); // unreachable PCs notice the silence instead
   } finally {
-    app.request = null;
-    wakeLock?.release();
-    wakeLock = null;
+    allowSleep();
   }
 }
 
+function sendingStopped(error) {
+  const left = app.queue.length;
+  console.warn('Upload stopped:', error.message);
+  if (app.abort.signal.aborted) {
+    dropQueue();
+    return flashHint(t('stopped'), t('stoppedNote', { left }));
+  }
+  if (error.status) app.resumes = 0; // the PC said no, and would say it again
+  setSend('failed');
+  if (error.status === 507) hint(t('noSpace', { pc: app.pc }), t('failedNote', { left }));
+  else if (app.resumes) hint(t('paused'), t('pausedNote'));
+  else hint(t('failed'), t('failedNote', { left }));
+}
+
 function dropQueue() {
+  if (app.queue.length) forget(app.queue[0], headers());
   app.queue = [];
   setSend('idle');
   idleHint();
@@ -294,24 +300,39 @@ function dropQueue() {
 $('#discard').textContent = t('discard');
 $('#discard').addEventListener('click', dropQueue);
 
-async function sendNext() {
+async function sendNext(batch) {
   const file = app.queue[0];
+  const packet = `upload ${app.queue.length}`; // one each, as the next file starts while this one still lands
   const n = app.total - app.queue.length + 1;
-  const report = (done) => hint(t('sending', { n, total: app.total }), t('sendingNote', { percent: Math.floor(done * 100) }));
-  report(0);
+  const bytesLeft = app.queue.reduce((sum, f) => sum + f.size, 0);
+  let from;
+  const report = (bytes) => {
+    from ??= { bytes, at: performance.now() }; // may go on in the middle of a file
+    const left = timeLeft(from.at, from.bytes, bytes, bytesLeft);
+    const percent = file.size ? Math.floor((bytes / file.size) * 100) : 100;
+    hint(t('sending', { n, total: app.total }), t(left ? 'sendingLeft' : 'sendingNote', { percent, left }));
+    thread.setProgress(packet, percent * 0.0096); // the last stretch waits for the PC to confirm
+  };
+  hint(t('sending', { n, total: app.total }), t('sendingNote', { percent: 0 }));
   const image = await thumbnailOf(file);
-  if (app.stopped) return;
   let landed;
   const arrival = new Promise((resolve) => { landed = resolve; });
-  thread.addPacket('upload', { toPhone: false, image, hold: 0, onArrive: () => { landPc(); landed(); } });
-  await upload(file, app.queue.length === 1, (done) => {
-    thread.setProgress('upload', done * 0.96); // the last stretch waits for the PC to confirm
-    report(done);
+  thread.addPacket(packet, { toPhone: false, image, hold: 0, onArrive: () => { landPc(); landed(); } });
+  await upload(file, {
+    headers: headers(),
+    signal: app.abort.signal,
+    batch: app.queue.length === 1 ? batch : 0,
+    onprogress: report,
+    onarrived: (bytes) => {
+      if (bytes > app.arrived) app.resumes = RESUMES;
+      app.arrived = bytes;
+    },
   });
   app.queue = app.queue.slice(1);
+  app.arrived = 0;
   app.sentCount += 1;
-  thread.setProgress('upload', 1);
-  await Promise.race([arrival, new Promise((r) => { setTimeout(r, 1200); })]);
+  thread.setProgress(packet, 1);
+  if (!app.queue.length) await Promise.race([arrival, pause(1200)]);
 }
 
 function landPc() {
@@ -324,7 +345,9 @@ function landPc() {
 function finishSending() {
   setSend('idle');
   const count = app.sentCount === 1 ? t('sentOne') : t('sentMany', { n: app.sentCount });
-  flashHint(t('sent', { pc: app.pc }), count);
+  // iOS converts videos from the photo library before a web page gets them, and no page can ask it not to.
+  if (app.film && isApple) flashHint(t('sent', { pc: app.pc }), t('sentFilm', { count }), 12000);
+  else flashHint(t('sent', { pc: app.pc }), count);
 }
 
 // ---- sending text ----------------------------------------------------------------

@@ -104,6 +104,10 @@ Text files (`.txt`, `.rtf`, `.htm`, `.html`) sent with the Shortcut go to the PC
 
 **Does it need the internet?** Only to download. Transfers stay on your Wi-Fi.
 
+**Can it send videos of several gigabytes?** Yes, in both directions. A file from the iPhone travels in pieces. If the phone locks or the Wi-Fi drops, sending goes on where it stopped as soon as the page is open again.
+
+**Do videos keep their full quality?** AirDrop never changes a file. iOS does, though: it may convert a video that you pick from Photos on any web page. To send the original, share the video to Files first (Share, then Save to Files) and pick it there.
+
 **Is it private?** Nothing passes through a server on the internet. The connection itself is not encrypted, so use it on networks you trust. More under [Security](#security).
 
 **When does something else fit better?** [LocalSend](https://localsend.org) covers more systems and encrypts transfers, with an app on every device. [PairDrop](https://pairdrop.net) needs no installation at all, with its page open on both sides. AirDrop is for one iPhone and one PC that should simply stay connected, with a PC that receives in the background and puts text straight on the clipboard.
@@ -187,6 +191,9 @@ Send the key in the `Authorization` header. The Shortcut routes also need `Short
 | `GET /api/state` | PC name and the items waiting for the phone |
 | `POST /api/clipboard` | Add the PC clipboard to those items |
 | `POST /api/items/<id>/saved` | Mark an item as saved |
+| `GET /api/upload` | How many bytes of a file are on the PC. `name`, `size` and `modified` in the address tell which file. |
+| `PUT /api/upload` | The next piece of that file as the body, with its `offset`. 409 if another piece is next. |
+| `DELETE /api/upload` | Throw away what has arrived of it |
 | `POST /api/upload/stopped` | Tell the PC that an upload was cancelled |
 | `GET /dl/<id>`, `GET /dl/<id>/thumb` | Download or preview an item. The long random id is the permission. |
 | `GET /get/<id>` | A page that starts the download |

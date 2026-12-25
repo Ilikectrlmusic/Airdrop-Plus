@@ -11,6 +11,7 @@ from firewall import is_blocked
 from hub import Hub, clear_clipboard_images
 from log import log, start_log
 import utils
+from uploads import clear_old_parts
 from mdns import MdnsAdvertiser
 from notifier import INotifier, create_notifier
 from popup import Popup
@@ -234,6 +235,7 @@ def start_server():
         notifier.notify('Folder not found', f'{missing} is not available. Files go to Downloads for now.')
 
     clear_clipboard_images()
+    clear_old_parts(config.save_path)
     try:
         stop_event.clear()
         _start_http_server_thread()
