@@ -27,6 +27,15 @@ An independent project, not made by, connected with or approved by Apple. AirDro
 
 Drop files anywhere on the window and they show up on the phone. **Send clipboard** sends whatever you copied last. Every file type goes through byte for byte, with its own name; zip folders first. Close the window and AirDrop keeps receiving in the tray.
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.webp" />
+  <img src="docs/settings-light.webp" width="820" alt="The settings: a sun or a moon over a PC and a phone to choose light or dark, the key on eight flaps, the folder for received files, startup options, the port and the iOS Shortcut" />
+</picture>
+</p>
+
+The PC can be light, dark or follow Windows; choose it in **Settings**. The iPhone page always follows the iPhone.
+
 ## One page on the iPhone
 
 Nothing to install. Scan the code in the PC window and Safari opens, already paired. It stays paired. One tap does what you would expect:
@@ -79,19 +88,19 @@ AirDrop starts with Windows. To update, run the newest setup file: the key, the 
 
 ## Set up the iOS Shortcut
 
-Optional. It adds your PC to the share menu of the iPhone and to a double tap on its back. The same guide is in the app, under Settings, with your own values in it.
+Optional. It adds your PC to the share menu of the iPhone and to a double tap on its back. The same guide is in the app, under Settings, with a code that opens a page with your own values ready to copy.
 
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/shortcut-dark.webp" />
-  <img src="docs/shortcut-light.webp" width="820" alt="Five steps on an iPhone: enter DeviceID, Key and Port, choose AirDrop Plus in the share menu, tap Always Allow, tap Add to Home Screen, tap the back of the phone" />
+  <img src="docs/shortcut-light.webp" width="820" alt="Five steps on an iPhone: fill in DeviceID, Key and Port, choose AirDrop Plus in the share menu, tap Always Allow, tap Add to Home Screen, tap the back of the phone" />
 </picture>
 </p>
 
 <img src="docs/shortcut-qr.png" width="150" align="right" alt="QR code of the iOS Shortcut" />
 
-1. **Install it.** Scan this code, or open the [Shortcut link](https://www.icloud.com/shortcuts/87c14547b1de4195b903ce1d18495c2f) on the iPhone, then tap Add Shortcut. It is called AirDrop Plus there, the name its author gave it.
-2. **Enter three values.** In the Shortcuts app, tap the three dots on AirDrop Plus and fill in `DeviceID`, `Key` and `Port` at the top. The app shows all three.
+1. **Install it.** In the app, open Settings, then iOS Shortcut, and scan the code there with the iPhone. On the page that opens, tap Get the Shortcut, then Add Shortcut. The code here and this [link](https://www.icloud.com/shortcuts/87c14547b1de4195b903ce1d18495c2f) lead to the same Shortcut, without your values. It is called AirDrop Plus there, the name its author gave it.
+2. **Fill in your values.** Back on that page, each button copies a value and opens the Shortcut. Paste it into the list at the top: `DeviceID`, `Key`, and `Port` if it is not 53843. iOS lets no app or page fill in a Shortcut by itself, so this has to be done once by hand.
 3. **Share something.** Open a photo, tap Share, scroll down and choose AirDrop Plus. If the iPhone asks for access the first time, tap Always Allow.
 4. **Add it to the Home Screen.** Open the Shortcut again, tap the small arrow beside its name, then Add to Home Screen. Tapping it there sends or fetches what was copied.
 5. **Double tap.** On iPhone 8 or later: Settings, Accessibility, Touch, Back Tap, Double Tap, then AirDrop Plus.
@@ -123,7 +132,7 @@ Text files (`.txt`, `.rtf`, `.htm`, `.html`) sent with the Shortcut go to the PC
 
 ## Configuration
 
-The folder, startup options, key and port are in Settings; the rest is only in the file. The file is `%APPDATA%\AirDrop\config.ini`, so updates keep it, or `config/config.local.ini` when run from source (ignored by git). Both are created on first start. Restart after editing it by hand.
+The folder, theme, startup options, key and port are in Settings; the rest is only in the file. The file is `%APPDATA%\AirDrop\config.ini`, so updates keep it, or `config/config.local.ini` when run from source (ignored by git). Both are created on first start. Restart after editing it by hand.
 
 | Name | Meaning |
 | --- | --- |
@@ -131,6 +140,7 @@ The folder, startup options, key and port are in Settings; the rest is only in t
 | `port` | Port of the local server. |
 | `save_path` | Folder for received files. Empty means `%USERPROFILE%\Downloads`. |
 | `device_id` | Six-character device code, created on first start. |
+| `theme` | Look of the PC window and its notifications: `system`, `light` or `dark`. |
 | `auto_start` | Launch when Windows starts (`1` or `0`). |
 | `startup_notify` | Show a notification when the app starts (`1` or `0`). |
 | `show_icon` | Set to `0` to run without a tray icon and without a window. |
