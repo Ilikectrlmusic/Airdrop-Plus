@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="static/icon.png" width="128" height="128" alt="AirDrop icon" />
+  <img src="static/icon.svg" width="128" height="128" alt="AirDrop icon" />
 </p>
 
 <h1 align="center">AirDrop</h1>

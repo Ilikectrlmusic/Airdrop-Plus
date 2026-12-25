@@ -425,6 +425,12 @@ viewer.addEventListener('close', () => $('#viewer-image').removeAttribute('src')
 
 // ---- boot --------------------------------------------------------------------------
 
+// From iOS 27.2 on, the home screen puts a see-through icon on a light, dark or glass tile of its own.
+// Older versions would fill it with black, so they keep the white tile.
+if (parseFloat(navigator.userAgent.match(/Version\/(\d+\.\d+)/)?.[1]) >= 27.2) {
+  $('link[rel=apple-touch-icon]').href = '/static/touch-icon-clear.png';
+}
+
 for (const [id, key] of [['#pc-name', 'yourPc'], ['#pc-note', 'connecting'], ['#write', 'write'], ['#fetch', 'fetch'],
   ['#inbox-title', 'inbox'], ['#composer-cancel', 'cancel'], ['#composer-send', 'send'], ['#viewer-hint', 'hold'], ['#viewer-save', 'save'],
   ['#pair-title', 'pairTitle'], ['#pair-body', 'pairBody'], ['#pair-label', 'key'], ['#pair-go', 'connect']]) {

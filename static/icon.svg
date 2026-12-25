@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>AirDrop</title>
+  <!-- Two equal drops, one going up and one coming down. The part they share lights up. -->
+  <defs>
+    <path id="up" d="M46.80 248.52L152.94 54.62A31 31 0 0 1 207.33 54.62L313.46 248.52A152 152 0 1 1 46.80 248.52Z"/>
+    <path id="down" d="M465.20 263.48L359.06 457.38A31 31 0 0 1 304.67 457.38L198.54 263.48A152 152 0 1 1 465.20 263.48Z"/>
+    <clipPath id="in-up"><use href="#up"/></clipPath>
+    <clipPath id="in-down"><use href="#down"/></clipPath>
+    <linearGradient id="up-fill" x1=".35" y1="0" x2=".5" y2="1"><stop stop-color="#38a6ff"/><stop offset="1" stop-color="#0c5cf5"/></linearGradient>
+    <linearGradient id="down-fill" x1=".5" y1="0" x2=".65" y2="1"><stop stop-color="#2f7bff"/><stop offset="1" stop-color="#1b35df"/></linearGradient>
+    <linearGradient id="lens-fill" gradientUnits="userSpaceOnUse" x1="215" y1="105" x2="300" y2="410"><stop stop-color="#b4f0ff"/><stop offset="1" stop-color="#4db2ff"/></linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="13"/></filter>
+  </defs>
+  <use href="#up" fill="url(#up-fill)"/>
+  <g clip-path="url(#in-up)"><use href="#down" fill="#062a9c" opacity=".38" filter="url(#soft)"/></g>
+  <use href="#down" fill="url(#down-fill)"/>
+  <g clip-path="url(#in-down)">
+    <use href="#up" fill="#0a1d8c" opacity=".42" filter="url(#soft)"/>
+    <use href="#up" fill="url(#lens-fill)"/>
+  </g>
+  <g fill="none" stroke="url(#rim)" stroke-width="7">
+    <use href="#up" clip-path="url(#in-up)"/>
+    <use href="#down" clip-path="url(#in-down)"/>
+  </g>
+</svg>

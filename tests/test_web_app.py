@@ -2,6 +2,7 @@ import base64
 import configparser
 import io
 import os
+import re
 import socket
 import tempfile
 import threading
@@ -50,6 +51,14 @@ class WebAppTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/state').status_code, 401)
         self.assertEqual(self.client.post('/api/clipboard').status_code, 401)
         self.assertEqual(self.client.get('/').status_code, 302)
+
+    def test_phone_page_icons_exist(self):
+        page = self.client.get('/app').get_data(as_text=True)
+        linked = re.findall(r'rel="(?:apple-touch-)?icon" href="([^"]+)"', page)
+        self.assertEqual(len(linked), 2)
+        for path in [*linked, '/static/touch-icon-clear.png']:
+            with self.subTest(path), self.client.get(path) as answer:
+                self.assertTrue(answer.mimetype.startswith('image/'), answer.status)
 
     def test_shortcut_cannot_read_a_path_that_was_not_shared(self):
         secret, shared = self.file('secret.txt'), self.file('shared.txt')
