@@ -7,5 +7,3 @@ __pycache__/
 /config/config.local.ini
 /build/
 /dist/
-/installer/*
-!/installer/AirDropInstaller.iss

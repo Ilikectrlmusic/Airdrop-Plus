@@ -11,8 +11,8 @@ $old = "$target.old"
 $exe = Join-Path $target 'AirDrop.exe'
 $shortcuts = 'Programs', 'Desktop' | ForEach-Object { Join-Path ([Environment]::GetFolderPath($_)) 'AirDrop.lnk' }
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-# This key puts the app into the list under Settings > Apps > Installed apps.
-$listing = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AirDrop'
+# This key puts the app into the list under Settings > Apps > Installed apps. The setup file uses the same one.
+$listing = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A23B84A0-4FBE-4459-9F5B-9576AF9794D3}_is1'
 
 function Stop-App {
     $running = @(Get-Process AirDrop -ErrorAction SilentlyContinue)

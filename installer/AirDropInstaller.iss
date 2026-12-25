@@ -1,247 +1,74 @@
-#define MyAppName "AirDrop"
-#define MyAppVersion "1.7"
-#define MyAppPublisher "vinitgirdhar"
-#define MyAppURL "https://github.com/vinitgirdhar/Airdrop"
-#define MyAppExeName "AirDrop.exe"
-#ifndef MyAppSourceDir
-  #define MyAppSourceDir "..\dist\AirDrop"
-#endif
+; The setup file people download. The workflow in .github builds it. By hand, with Inno Setup 6.7 or newer:
+;   scripts\build_exe.ps1 -CleanOutput, then ISCC.exe installer\AirDropInstaller.iss
+; It uses the same folder and the same entry in Installed apps as scripts\install.ps1, so the two update each other.
+#define AppName "AirDrop"
+#define AppVersion ReadIni(SourcePath + "\..\config\config.ini", "info", "version")
+#define AppUrl "https://github.com/vinitgirdhar/Airdrop"
 
 [Setup]
 AppId={{A23B84A0-4FBE-4459-9F5B-9576AF9794D3}
-AppName={#MyAppName}
-AppVersion={#MyAppVersion}
-AppPublisher={#MyAppPublisher}
-AppPublisherURL={#MyAppURL}
-AppSupportURL={#MyAppURL}
-AppUpdatesURL={#MyAppURL}
-DefaultDirName={autopf}\{#MyAppName}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher=vinitgirdhar
+AppPublisherURL={#AppUrl}
+VersionInfoVersion={#AppVersion}
+UninstallDisplayName={#AppName}
+UninstallDisplayIcon={app}\{#AppName}.exe
+; For the current user only, so nobody needs an administrator.
+PrivilegesRequired=lowest
+DefaultDirName={autopf}\{#AppName}
 DisableDirPage=yes
 DisableProgramGroupPage=yes
-WizardStyle=modern dynamic
-SetupIconFile=..\static\icon.ico
-UninstallDisplayIcon={app}\{#MyAppExeName}
-LicenseFile=..\LICENSE
+MinVersion=10.0
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-PrivilegesRequired=admin
+SetupIconFile=..\static\icon.ico
+WizardStyle=modern dynamic windows11
+WizardSmallImageFile=..\static\touch-icon-clear.png
 OutputDir=..\dist\installer
 OutputBaseFilename=AirDrop-Setup
-Compression=lzma2
 SolidCompression=yes
-UsePreviousAppDir=yes
-UsePreviousTasks=no
-CloseApplications=yes
-CloseApplicationsFilter={#MyAppExeName}
-RestartApplications=no
-WizardSizePercent=100
 
-[Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
-
-[CustomMessages]
-english.InstallOptionsTitle=Installation Options
-english.InstallOptionsDesc=Choose install path and shortcut options.
-english.InstallDirLabel=Install location:
-english.BrowseButton=Browse...
-english.DesktopShortcut=Create desktop shortcut
-english.StartMenuShortcut=Create Start Menu shortcut
-english.InvalidInstallDir=Please choose a valid install location.
-english.BonjourInstallFailed=Bonjour installation failed (exit code: %1).
-english.LaunchProgram=Run %1
+[InstallDelete]
+; An update leaves nothing of the version before.
+Type: filesandordirs; Name: "{app}\_internal"
+Type: files; Name: "{app}\install.ps1"
 
 [Files]
-Source: "{#MyAppSourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
-Source: "Bonjour64.msi"; Flags: dontcopy
+Source: "..\dist\AirDrop\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+; The window is drawn by WebView2, which Windows 11 has and some Windows 10 PCs do not.
+Source: "https://go.microsoft.com/fwlink/p/?LinkId=2124703"; DestDir: "{tmp}"; DestName: "WebView2.exe"; ExternalSize: 2_000_000; Flags: external download ignoreversion; Check: NeedsWebView2
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}.lnk"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Check: ShouldCreateStartMenuShortcut
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Check: ShouldCreateDesktopShortcut
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppName}.exe"; WorkingDir: "{app}"; Comment: "Send files and text between this PC and your iPhone"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppName}.exe"; WorkingDir: "{app}"; Comment: "Send files and text between this PC and your iPhone"
+
+[Registry]
+; The app adds this one itself, when it is set to start with Windows.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "{#AppName}"; Flags: dontcreatekey uninsdeletevalue
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{tmp}\WebView2.exe"; Parameters: "/silent /install"; StatusMsg: "Installing the WebView2 Runtime from Microsoft..."; Check: NeedsWebView2
+Filename: "{app}\{#AppName}.exe"; Description: "Open {#AppName}"; Flags: nowait postinstall skipifsilent
 
-[UninstallDelete]
-Type: dirifempty; Name: "{app}"
+[UninstallRun]
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#AppName}.exe"; Flags: runhidden; RunOnceId: "StopApp"
 
 [Code]
+function NeedsWebView2: Boolean;
 var
-  InstallOptionsPage: TWizardPage;
-  InstallDirEdit: TNewEdit;
-  DesktopShortcutCheck: TNewCheckBox;
-  StartMenuShortcutCheck: TNewCheckBox;
-  CreateDesktopShortcut: Boolean;
-  CreateStartMenuShortcut: Boolean;
-
-procedure BrowseInstallDirClick(Sender: TObject);
-var
-  SelectedDir: String;
+  Key, Version: String;
 begin
-  SelectedDir := InstallDirEdit.Text;
-  if BrowseForFolder(CustomMessage('InstallDirLabel'), SelectedDir, True) then
-    InstallDirEdit.Text := SelectedDir;
-end;
-
-procedure StopRunningApp();
-var
-  ResultCode: Integer;
-begin
-  Exec(
-    ExpandConstant('{cmd}'),
-    '/C taskkill /F /IM {#MyAppExeName} /T >nul 2>&1',
-    '',
-    SW_HIDE,
-    ewWaitUntilTerminated,
-    ResultCode
-  );
-end;
-
-procedure RemoveAutoStartRegistry();
-begin
-  RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AirDrop');
-  RegDeleteValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AirDrop');
-  RegDeleteValue(HKLM64, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AirDrop');
-end;
-
-function IsBonjourInstalled: Boolean;
-var
-  Dummy: String;
-begin
-  Result :=
-    RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\Bonjour Service', 'ImagePath', Dummy) or
-    RegQueryStringValue(HKLM64, 'SYSTEM\CurrentControlSet\Services\Bonjour Service', 'ImagePath', Dummy) or
-    RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\mDNSResponder', 'ImagePath', Dummy) or
-    RegQueryStringValue(HKLM64, 'SYSTEM\CurrentControlSet\Services\mDNSResponder', 'ImagePath', Dummy);
-end;
-
-function InstallBonjour(var ExitCode: Integer): Boolean;
-var
-  MsiPath: String;
-begin
-  ExtractTemporaryFile('Bonjour64.msi');
-  MsiPath := ExpandConstant('{tmp}\Bonjour64.msi');
-
-  if not Exec(
-    ExpandConstant('{sys}\msiexec.exe'),
-    '/i "' + MsiPath + '" /qn /norestart',
-    '',
-    SW_HIDE,
-    ewWaitUntilTerminated,
-    ExitCode
-  ) then
-  begin
-    ExitCode := -1;
-    Result := False;
-    Exit;
-  end;
-
-  Result := (ExitCode = 0) or (ExitCode = 3010) or (ExitCode = 1641);
+  Key := 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+  if not RegQueryStringValue(HKLM32, Key, 'pv', Version) then
+    RegQueryStringValue(HKCU, Key, 'pv', Version);
+  Result := (Version = '') or (Version = '0.0.0.0');
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  BonjourExitCode: Integer;
+  ExitCode: Integer;
 begin
-  Result := '';
-
-  StopRunningApp();
-
-  if not IsBonjourInstalled then
-  begin
-    if not InstallBonjour(BonjourExitCode) then
-      Result := FmtMessage(CustomMessage('BonjourInstallFailed'), [IntToStr(BonjourExitCode)]);
-  end;
-end;
-
-procedure InitializeWizard();
-var
-  InstallDirLabel: TNewStaticText;
-  BrowseButton: TNewButton;
-begin
-  InstallOptionsPage := CreateCustomPage(
-    wpLicense,
-    CustomMessage('InstallOptionsTitle'),
-    CustomMessage('InstallOptionsDesc')
-  );
-
-  InstallDirLabel := TNewStaticText.Create(WizardForm);
-  InstallDirLabel.Parent := InstallOptionsPage.Surface;
-  InstallDirLabel.Caption := CustomMessage('InstallDirLabel');
-  InstallDirLabel.Left := ScaleX(0);
-  InstallDirLabel.Top := ScaleY(6);
-
-  InstallDirEdit := TNewEdit.Create(WizardForm);
-  InstallDirEdit.Parent := InstallOptionsPage.Surface;
-  InstallDirEdit.Left := ScaleX(0);
-  InstallDirEdit.Top := InstallDirLabel.Top + InstallDirLabel.Height + ScaleY(6);
-  InstallDirEdit.Width := InstallOptionsPage.SurfaceWidth - ScaleX(96);
-  InstallDirEdit.Text := WizardDirValue;
-
-  BrowseButton := TNewButton.Create(WizardForm);
-  BrowseButton.Parent := InstallOptionsPage.Surface;
-  BrowseButton.Caption := CustomMessage('BrowseButton');
-  BrowseButton.Width := ScaleX(88);
-  BrowseButton.Left := InstallDirEdit.Left + InstallDirEdit.Width + ScaleX(8);
-  BrowseButton.Top := InstallDirEdit.Top - ScaleY(1);
-  BrowseButton.Height := InstallDirEdit.Height + ScaleY(2);
-  BrowseButton.OnClick := @BrowseInstallDirClick;
-
-  DesktopShortcutCheck := TNewCheckBox.Create(WizardForm);
-  DesktopShortcutCheck.Parent := InstallOptionsPage.Surface;
-  DesktopShortcutCheck.Caption := CustomMessage('DesktopShortcut');
-  DesktopShortcutCheck.Left := ScaleX(0);
-  DesktopShortcutCheck.Width := InstallOptionsPage.SurfaceWidth;
-  DesktopShortcutCheck.Height := ScaleY(26);
-  DesktopShortcutCheck.Top := InstallDirEdit.Top + InstallDirEdit.Height + ScaleY(18);
-  DesktopShortcutCheck.Checked := True;
-
-  StartMenuShortcutCheck := TNewCheckBox.Create(WizardForm);
-  StartMenuShortcutCheck.Parent := InstallOptionsPage.Surface;
-  StartMenuShortcutCheck.Caption := CustomMessage('StartMenuShortcut');
-  StartMenuShortcutCheck.Left := ScaleX(0);
-  StartMenuShortcutCheck.Width := InstallOptionsPage.SurfaceWidth;
-  StartMenuShortcutCheck.Height := ScaleY(26);
-  StartMenuShortcutCheck.Top := DesktopShortcutCheck.Top + DesktopShortcutCheck.Height + ScaleY(4);
-  StartMenuShortcutCheck.Checked := True;
-end;
-
-function NextButtonClick(CurPageID: Integer): Boolean;
-var
-  DirValue: String;
-begin
-  Result := True;
-
-  if CurPageID = InstallOptionsPage.ID then
-  begin
-    DirValue := Trim(InstallDirEdit.Text);
-    if DirValue = '' then
-    begin
-      MsgBox(CustomMessage('InvalidInstallDir'), mbError, MB_OK);
-      Result := False;
-      Exit;
-    end;
-
-    WizardForm.DirEdit.Text := DirValue;
-    CreateDesktopShortcut := DesktopShortcutCheck.Checked;
-    CreateStartMenuShortcut := StartMenuShortcutCheck.Checked;
-  end;
-end;
-
-function ShouldCreateDesktopShortcut: Boolean;
-begin
-  Result := CreateDesktopShortcut;
-end;
-
-function ShouldCreateStartMenuShortcut: Boolean;
-begin
-  Result := CreateStartMenuShortcut;
-end;
-
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-begin
-  if CurUninstallStep = usUninstall then
-  begin
-    StopRunningApp();
-    RemoveAutoStartRegistry();
-  end;
+  // The app waits in the tray, and only hides its window when it is asked to close.
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppName}.exe', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
 end;
