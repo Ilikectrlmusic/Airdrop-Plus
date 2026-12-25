@@ -8,7 +8,7 @@
 #endif
 
 [Setup]
-AppId={{9D2C8B7E-6F5B-4F80-B5ED-790A4D56FBA9}
+AppId={{A23B84A0-4FBE-4459-9F5B-9576AF9794D3}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}

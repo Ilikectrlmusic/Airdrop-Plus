@@ -23,8 +23,20 @@ if ($CleanOutput) {
     }
 }
 
+# The virtual environment has the packages from requirements.txt. Another Python may not.
+$python = Join-Path $repoRoot ".venv\Scripts\python.exe"
+if (-not (Test-Path $python)) {
+    $python = "python"
+}
+
 Write-Host "Building executable from spec: $specPath"
-& python -m PyInstaller --noconfirm --clean $specPath
+Push-Location $repoRoot
+try {
+    & $python -m PyInstaller --noconfirm --clean $specPath
+}
+finally {
+    Pop-Location
+}
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller build failed."
 }

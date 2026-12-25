@@ -23,6 +23,21 @@
 - Bonjour Print Services for Windows, so the phone can find `<device_id>.local`. Without it, choose "Not loading? Use the IP address" under the code.
 - Python 3.10 or newer, only to run from source
 
+## Install
+
+There is no download yet, so build the app once and install it. This needs Python and no administrator:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+powershell -ExecutionPolicy Bypass -File .\scripts\build_exe.ps1 -CleanOutput
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+```
+
+AirDrop is then on the desktop, in the Start menu and under Settings > Apps > Installed apps, and it starts with Windows. When Windows asks whether AirDrop may use the network, choose Allow, or the iPhone cannot reach it.
+
+To update, run the last two lines again. The key, the device code and the paired phone stay. Uninstalling from Installed apps leaves the settings in `%APPDATA%\AirDrop`.
+
 ## Run from source
 
 ```powershell
@@ -118,15 +133,9 @@ Send the key in the `Authorization` header. The Shortcut routes also need `Short
 | `POST /api/upload/stopped` | Tell the PC that an upload was cancelled |
 | `GET /dl/<id>`, `GET /dl/<id>/thumb` | Download or preview an item. The long random id is the permission. |
 
-## Build
+## Setup file for other PCs
 
-Package the app with PyInstaller:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_exe.ps1 -CleanOutput
-```
-
-For the installer with Bonjour included, install Inno Setup into `installer\InnoSetup`, put `Bonjour64.msi` into `installer\`, then run:
+`install.ps1` covers the PC you build on. For a single setup file with Bonjour included, build the app, install Inno Setup into `installer\InnoSetup`, put `Bonjour64.msi` into `installer\`, then run:
 
 ```powershell
 .\installer\InnoSetup\ISCC.exe .\installer\AirDropInstaller.iss
