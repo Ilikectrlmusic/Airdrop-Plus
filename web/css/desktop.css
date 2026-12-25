@@ -160,28 +160,6 @@ dialog[open]::backdrop { opacity: 1; }
 .confirm div { display: flex; gap: 8px; }
 .copied { color: var(--to-pc) !important; }
 
-.guide { position: fixed; inset: 0; margin: auto; width: min(780px, calc(100vw - 48px)); height: min(560px, calc(100vh - 40px)); border-radius: 26px; box-shadow: var(--shadow); opacity: 0; scale: .94; transition: opacity .25s, scale .5s var(--glide), overlay .3s allow-discrete, display .3s allow-discrete; }
-.guide[open] { opacity: 1; scale: 1; display: grid; grid-template-columns: 1fr 300px; }
-@starting-style { .guide[open] { opacity: 0; scale: .94; } }
-.guide-steps { padding: 28px 12px 28px 36px; overflow-y: auto; }
-.guide-steps h2 { font-size: 26px; letter-spacing: -.015em; }
-.guide-steps > p { margin: 8px 0 18px; max-width: 40ch; }
-.step { border-top: 1px solid var(--rule); }
-.step > button { border-radius: 6px; outline-offset: -2px; display: flex; gap: 14px; width: 100%; padding: 14px 0; font-weight: 600; text-align: left; color: var(--ink-2); transition: color .2s; }
-.step > button:hover, .step > button[aria-expanded='true'] { color: var(--ink); }
-.step > button .mono { color: var(--ink-3); }
-.step-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ease); }
-.step-body > div { overflow: hidden; padding-left: 24px; visibility: hidden; transition: visibility .45s; }
-[aria-expanded='true'] + .step-body { grid-template-rows: 1fr; }
-[aria-expanded='true'] + .step-body > div { visibility: visible; }
-.step-body > div > :last-child { padding-bottom: 16px; }
-.step-body > div > div { margin-top: 8px; padding-right: 20px; }
-.guide-media { position: relative; background: var(--well); display: grid; place-items: center; overflow: hidden; }
-.guide-media .frame { width: 216px; max-height: calc(100% - 48px); aspect-ratio: 232 / 480; border-radius: 26px; border: 2px solid #12161b; background: #fff; overflow: hidden; display: grid; place-items: center; animation: rise .6s var(--ease); }
-.guide-media .frame img { width: 100%; height: 100%; object-fit: contain; }
-.guide-media .qr { width: 164px; height: 164px; }
-.guide .close { position: absolute; right: 12px; top: 12px; z-index: 1; }
-
 @media (max-height: 640px) {
   .copy { top: 0; }
   .copy h1 { font-size: 38px; }

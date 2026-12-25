@@ -87,15 +87,17 @@ const strings = {
   save_failed: 'Settings were not saved. {detail}',
 
   guideTitle: 'Send from the share sheet',
-  guideBody: 'The iOS Shortcut adds this PC to every share menu and to Back Tap.',
+  guideBody: 'Optional. The iOS Shortcut adds this PC to the share menu of every app and to Back Tap.',
   step1: 'Install the Shortcut',
-  step1Body: 'Scan the code with your iPhone camera, then tap Add Shortcut.',
+  step1Body: 'Scan the code with your iPhone camera, then tap Add Shortcut. On the phone it is called AirDrop Plus.',
   step2: 'Enter these three values',
-  step2Body: 'In the Shortcuts app, tap the three dots on the one you just added and replace the example values.',
-  step3: 'Add it to your Home Screen',
-  step3Body: 'Tap the name at the top of the Shortcut, then Add to Home Screen.',
-  step4: 'Run it with a double tap',
-  step4Body: 'On iPhone 8 or later: Settings, Accessibility, Touch, Back Tap, Double Tap, then the Shortcut you added.',
+  step2Body: 'In the Shortcuts app, tap the three dots on AirDrop Plus and type these into the list at the top.',
+  step3: 'Share something',
+  step3Body: 'Open a photo, tap Share, scroll down and choose AirDrop Plus. If your iPhone asks for access the first time, tap Always Allow.',
+  step4: 'Add it to your Home Screen',
+  step4Body: 'Open the Shortcut again, tap the small arrow beside its name, then Add to Home Screen. You can name it AirDrop there. Tapping it sends or fetches what was copied.',
+  step5: 'Run it with a double tap',
+  step5Body: 'On iPhone 8 or later: Settings, Accessibility, Touch, Back Tap, Double Tap, then AirDrop Plus. Now tap the back of your iPhone twice.',
 };
 
 // t() fills {name} style placeholders.

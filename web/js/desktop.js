@@ -1,6 +1,7 @@
 import { $, bump, collapse, extension, formatSize, formatTime, h, icon, swap } from './dom.js';
 import { t } from './desktop-text.js';
-import { openGuide, openSettings } from './desktop-dialogs.js';
+import { openSettings } from './desktop-dialogs.js';
+import { openGuide } from './guide.js';
 import { QrCanvas } from './qr.js';
 import { Thread } from './thread.js';
 

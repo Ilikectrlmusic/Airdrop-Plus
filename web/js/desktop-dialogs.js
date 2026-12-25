@@ -1,15 +1,15 @@
 import { $, h, icon, swap } from './dom.js';
 import { folderField, toggle } from './desktop.js';
 import { t } from './desktop-text.js';
-import { QrCanvas } from './qr.js';
+import { openGuide } from './guide.js';
 
-function open(dialog, build) {
+export function open(dialog, build) {
   dialog.replaceChildren(...build());
   if (!dialog.open) dialog.showModal();
   dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); };
 }
 
-const closeButton = (dialog, extra = '') =>
+export const closeButton = (dialog, extra = '') =>
   h('button', { class: `tool ${extra}`, 'aria-label': t('close'), title: t('close'), onclick: () => dialog.close() }, icon('close'));
 
 /** Flip a button to a tick for a moment. */
@@ -105,44 +105,4 @@ function networkRow(app) {
 function shortcutRow(app) {
   const go = () => { $('#settings').close(); openGuide(app); };
   return h('div', { class: 'pair-row' }, h('span', {}, t('shortcutRow')), h('button', { class: 'btn', onclick: go }, t('setUp')));
-}
-
-// ---- iOS Shortcut guide ------------------------------------------------------
-
-export function openGuide(app) {
-  const dialog = $('#guide');
-  const media = h('div', { class: 'guide-media' });
-  const gif = (name) => () => [h('img', { src: `/static/${name}.GIF`, alt: '' })];
-  const code = () => {
-    const canvas = h('canvas', { class: 'qr', role: 'img', 'aria-label': t('step1') });
-    app.api.shortcut().then((s) => new QrCanvas(canvas).show(s.qr));
-    return [canvas];
-  };
-  const values = () => h('div', {}, [['DeviceID', 'device_id'], ['Key', 'key'], ['Port', 'port']].map(([label, field]) =>
-    h('div', { class: 'pair-row' }, h('span', {}, label), h('span', { class: 'mono' }, String(app.settings[field])))));
-
-  const steps = [
-    { title: 'step1', body: 'step1Body', media: code },
-    { title: 'step2', body: 'step2Body', media: gif('DeviceID'), extra: values },
-    { title: 'step3', body: 'step3Body', media: gif('Home_screen') },
-    { title: 'step4', body: 'step4Body', media: gif('Double_tap') },
-  ];
-  const buttons = steps.map((step, i) => h('button', { 'aria-expanded': 'false', onclick: () => select(i) },
-    h('span', { class: 'mono' }, String(i + 1)), t(step.title)));
-
-  function select(index) {
-    buttons.forEach((b, i) => b.setAttribute('aria-expanded', String(i === index)));
-    media.replaceChildren(h('div', { class: 'frame' }, ...steps[index].media()));
-  }
-
-  open(dialog, () => [
-    h('div', { class: 'guide-steps' },
-      h('h2', { id: 'guide-title' }, t('guideTitle')),
-      h('p', { class: 'muted' }, t('guideBody')),
-      h('ol', {}, steps.map((step, i) => h('li', { class: 'step' }, buttons[i],
-        h('div', { class: 'step-body' }, h('div', {}, h('p', { class: 'muted' }, t(step.body)), step.extra?.())))))),
-    media,
-    closeButton(dialog, 'close'),
-  ]);
-  select(0);
 }
