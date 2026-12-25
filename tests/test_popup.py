@@ -102,6 +102,20 @@ class PopupTests(unittest.TestCase):
             self.popup.hide_card(3)
             gui.ShowWindow.assert_called_with(42, win32con.SW_HIDE)
 
+    def test_a_copy_gives_the_focus_back(self):
+        self.popup._window, self.popup._api, self.popup._front = Mock(), Mock(), 7
+        self.popup._window.native.Handle.ToInt32.return_value = 42
+        with patch('popup.win32gui') as gui:
+            gui.error = LookupError
+            gui.GetForegroundWindow.return_value = 42
+            self.assertEqual(self.popup.copy_item('a', 'b'), self.popup._api.copy_item.return_value)
+            self.popup._api.copy_item.assert_called_once_with('a', 'b')
+            gui.SetForegroundWindow.assert_called_once_with(7)
+            # Something else is in front by now, like the file that was just opened.
+            gui.GetForegroundWindow.return_value = 9
+            self.popup.copy_item('a')
+            gui.SetForegroundWindow.assert_called_once()
+
     def test_card_sits_above_a_dock(self):
         dock, closed = 2, 5
         windows = {1: (0, 0, 1920, 1080), dock: (1590, 1033, 1921, 1088), 3: (0, 1000, 400, 1080), 4: (1500, 960, 1900, 1080)}

@@ -6,6 +6,7 @@ arrived nor follow a running transfer. web/popup.html draws it.
 import ctypes
 import functools
 import json
+import logging
 import os
 import threading
 from ctypes import wintypes
@@ -32,6 +33,9 @@ MIN_SECONDS = 7
 DWMWA_SYSTEMBACKDROP_TYPE = 38
 DWMSBT_NONE = 1
 DWM_BB_ENABLE_AND_REGION = 3
+EVENT_SYSTEM_FOREGROUND = 3
+FrontChanged = ctypes.WINFUNCTYPE(
+    None, wintypes.HANDLE, wintypes.DWORD, wintypes.HWND, wintypes.LONG, wintypes.LONG, wintypes.DWORD, wintypes.DWORD)
 FULL_SCREEN_STATES = (2, 3, 4)  # QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE
 
 
@@ -93,12 +97,14 @@ class Popup(INotifier):
     def __init__(self, hub: Hub):
         self._hub = hub
         self._spoken = Notifier()
+        self._api: Api | None = None
         self._app: DesktopWindow | None = None
         self._window: webview.Window | None = None
         self._lock = threading.RLock()
         self._loaded = False
         self._card: dict | None = None
         self._on_screen = 0
+        self._front = 0
 
     # ---- what the rest of the app reports --------------------------------
 
@@ -151,7 +157,7 @@ class Popup(INotifier):
 
     def open(self, api: Api, app: DesktopWindow) -> None:
         """Create the window, out of sight for now. Call it before webview.start()."""
-        self._app = app
+        self._api, self._app = api, app
         self._window = webview.create_window(
             'AirDrop notification',
             asset_server('popup.html'),
@@ -166,8 +172,9 @@ class Popup(INotifier):
             shadow=False,
         )
         self._window.expose(
-            api.open_item, api.reveal_item, api.copy_item, api.thumb, self.incoming, self.open_app, self.hide_card)
+            api.open_item, api.reveal_item, api.thumb, self.copy_item, self.incoming, self.open_app, self.hide_card)
         self._window.events.before_show += self._make_see_through
+        self._window.events.before_show += self._watch_front
         self._window.events.loaded += self._on_loaded
 
     def _handle(self) -> int:
@@ -189,6 +196,26 @@ class Popup(INotifier):
         create_region.restype = wintypes.HRGN
         blur = BlurBehind(DWM_BB_ENABLE_AND_REGION, True, create_region(0, 0, -1, -1), False)
         ctypes.windll.dwmapi.DwmEnableBlurBehindWindow(handle, ctypes.byref(blur))
+
+    def _watch_front(self) -> None:
+        """Keep track of the window the user works in. The browser in the card takes the focus from it on a click."""
+        handle, self._front = self._handle(), win32gui.GetForegroundWindow()
+
+        def changed(_hook, _event, window, *_) -> None:
+            if window != handle:
+                self._front = window
+
+        self._front_changed = FrontChanged(changed)  # kept, because Windows goes on calling it
+        ctypes.windll.user32.SetWinEventHook(
+            EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, self._front_changed, 0, 0, 0)
+
+    def _give_focus_back(self) -> None:
+        if win32gui.GetForegroundWindow() != self._handle():
+            return
+        try:
+            win32gui.SetForegroundWindow(self._front)
+        except win32gui.error:
+            logging.info('The window the user worked in is gone')
 
     def _on_loaded(self) -> None:
         with self._lock:
@@ -224,6 +251,12 @@ class Popup(INotifier):
     def incoming(self) -> dict | None:
         return self._hub.snapshot()['incoming']
 
+    def copy_item(self, *item_ids: str) -> bool:
+        copied = self._api.copy_item(*item_ids)
+        # The next Ctrl+V belongs to the window the user came from.
+        self._give_focus_back()
+        return copied
+
     def open_app(self) -> None:
         self._app.show()
 
@@ -231,4 +264,5 @@ class Popup(INotifier):
         with self._lock:
             # Not self._card, which may be one that a film kept away. A window left behind would swallow clicks.
             if serial == self._on_screen:
+                self._give_focus_back()
                 win32gui.ShowWindow(self._handle(), win32con.SW_HIDE)
