@@ -7,6 +7,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $target = Join-Path $env:LOCALAPPDATA 'Programs\AirDrop'
+$old = "$target.old"
 $exe = Join-Path $target 'AirDrop.exe'
 $shortcuts = 'Programs', 'Desktop' | ForEach-Object { Join-Path ([Environment]::GetFolderPath($_)) 'AirDrop.lnk' }
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -25,7 +26,7 @@ if ($Uninstall) {
     Stop-App
     Remove-Item $shortcuts -Force -ErrorAction SilentlyContinue
     Remove-ItemProperty $runKey AirDrop -ErrorAction SilentlyContinue
-    if (Test-Path $target) { Remove-Item $target -Recurse -Force }
+    foreach ($folder in $target, $old) { if (Test-Path $folder) { Remove-Item $folder -Recurse -Force } }
     # Last, so a failed removal can be tried again from Settings.
     if (Test-Path $listing) { Remove-Item $listing -Force }
     Write-Host 'AirDrop is removed.'
@@ -39,13 +40,19 @@ if (-not (Test-Path (Join-Path $source 'AirDrop.exe'))) {
 
 # Copied completely before the old version goes, so a failed copy leaves a working app.
 $fresh = "$target.new"
-if (Test-Path $fresh) { Remove-Item $fresh -Recurse -Force }
+foreach ($leftover in $fresh, $old) { if (Test-Path $leftover) { Remove-Item $leftover -Recurse -Force } }
 New-Item (Split-Path $target) -ItemType Directory -Force | Out-Null
 Copy-Item $source $fresh -Recurse
 Copy-Item $PSCommandPath $fresh
 Stop-App
-if (Test-Path $target) { Remove-Item $target -Recurse -Force }
-Move-Item $fresh $target
+# Only renamed, which happens completely or not at all. Deleting, and Move-Item too, would stop halfway
+# when another program still has one of the files open.
+if (Test-Path $target) { [IO.Directory]::Move($target, $old) }
+try { [IO.Directory]::Move($fresh, $target) } catch {
+    if (Test-Path $old) { [IO.Directory]::Move($old, $target) }
+    throw
+}
+Remove-Item $old -Recurse -Force -ErrorAction SilentlyContinue
 
 $shell = New-Object -ComObject WScript.Shell
 foreach ($path in $shortcuts) {
