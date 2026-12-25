@@ -1,4 +1,4 @@
-import { $, bump, extension, formatSize, formatTime, h, icon } from './dom.js';
+import { $, bump, extension, formatSize, formatTime, h, hitsControl, icon, shortLink } from './dom.js';
 import { t } from './mobile-text.js';
 import { Thread } from './thread.js';
 
@@ -367,31 +367,61 @@ function copyText(text) {
 
 const markSaved = (item) => request(`/api/items/${item.id}/saved`, { method: 'POST' }).catch(() => {});
 
-function rowAction(item) {
+/** A web app on the home screen has no browser around it: a download takes the place of the page, with no way back.
+    So links and downloads go to Safari, by its own address type. Nothing on iOS lets a web app ask for another browser.
+    iOS 16 does not know that type and gets the plain address. */
+const inOwnWindow = navigator.standalone && !/ OS 1[0-46]_/.test(navigator.userAgent);
+const outside = (address) => (inOwnWindow ? `x-safari-${address.startsWith('/') ? location.origin : ''}${address}` : address);
+
+function copyButton(item, small) {
+  const done = item.status === 'saved' && !item.only_link;
+  const button = small
+    ? h('button', { class: 'btn small', 'aria-label': t('copy') }, icon('copy'))
+    : h('button', { class: `btn${done ? ' done' : ''}` }, t(done ? 'copied' : 'copy'));
+  button.addEventListener('click', async () => {
+    if (!(await copyText(item.text))) return flashHint(t('copyFailed'));
+    button.replaceChildren(small ? icon('check') : t('copied'));
+    markSaved(item);
+  });
+  return button;
+}
+
+const openLink = (item, small) => h('a', {
+  class: `btn${small ? ' small' : ''}`, href: outside(item.link), target: inOwnWindow ? null : '_blank', rel: 'noopener noreferrer',
+  'aria-label': small ? t('open') : null, onclick: () => markSaved(item),
+}, small ? icon('open') : t('open'));
+
+/** The first one is also what a tap anywhere on the row does. */
+function rowActions(item) {
+  if (item.only_link) return [openLink(item), copyButton(item, true)];
+  if (item.kind === 'text') return [copyButton(item), item.link && openLink(item, true)];
+  return [saveLink(item)];
+}
+
+function saveLink(item) {
   const done = item.status === 'saved';
-  if (item.kind === 'text') {
-    const button = h('button', { class: `btn${done ? ' done' : ''}` }, t(done ? 'copied' : 'copy'));
-    button.addEventListener('click', async () => {
-      if (await copyText(item.text)) { button.textContent = t('copied'); markSaved(item); } else flashHint(t('copyFailed'));
-    });
-    return button;
-  }
-  if (item.kind === 'image') return h('button', { class: 'btn', onclick: () => view(item) }, t('view'));
-  return h('a', { class: `btn${done ? ' done' : ''}`, href: `/dl/${item.id}`, download: item.name }, t(done ? 'saved' : 'save'));
+  return h('a', { class: `btn${done ? ' done' : ''}`, href: outside(`/dl/${item.id}`), download: inOwnWindow ? null : item.name }, t(done ? 'saved' : 'save'));
 }
 
 function buildRow(item) {
   const isText = item.kind === 'text';
-  const face = h('div', { class: 'face' }, isText ? icon('text') : h('span', { class: 'ext' }, extension(item.name) || icon('file')));
-  if (item.kind === 'image') {
+  const isImage = item.kind === 'image';
+  const face = h(isImage ? 'button' : 'div', { class: 'face', 'aria-label': isImage ? t('view') : null, onclick: isImage && (() => view(item)) },
+    isText ? icon(item.only_link ? 'link' : 'text') : h('span', { class: 'ext' }, extension(item.name) || icon('file')));
+  if (isImage) {
     const image = h('img', { src: `/dl/${item.id}/thumb`, alt: '' });
     image.addEventListener('load', () => face.replaceChildren(image));
   }
   const time = formatTime(item.ts);
-  return h('li', { class: 'item', 'data-id': item.id, 'data-status': item.status }, face,
-    h('div', { class: 'item-text' }, h('strong', {}, isText ? item.text.trim().slice(0, 300) : item.name),
+  const title = item.only_link ? shortLink(item.link) : isText ? item.text.trim().slice(0, 300) : item.name;
+  const row = h('li', { class: `item${item.only_link ? ' address' : ''}`, 'data-id': item.id, 'data-status': item.status }, face,
+    h('div', { class: 'item-text' }, h('strong', {}, title),
       h('span', {}, isText ? time : `${formatSize(item.size)}, ${time}`)),
-    rowAction(item));
+    h('div', { class: 'item-actions' }, rowActions(item)));
+  row.addEventListener('click', (e) => {
+    if (!hitsControl(e) && !String(getSelection())) $('.item-actions > *', row).click();
+  });
+  return row;
 }
 
 function applyItems(items) {
@@ -415,8 +445,7 @@ function applyItems(items) {
 const viewer = $('#viewer');
 function view(item) {
   $('#viewer-image').src = `/dl/${item.id}?inline=1`;
-  $('#viewer-save').href = `/dl/${item.id}`;
-  $('#viewer-save').download = item.name;
+  $('#viewer-save').replaceWith(h('a', { id: 'viewer-save', class: 'btn', href: outside(`/dl/${item.id}`), download: inOwnWindow ? null : item.name }, t('save')));
   viewer.showModal();
   markSaved(item);
 }

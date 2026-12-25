@@ -23,7 +23,7 @@ const KINDS = {
     main: openApp,
   }),
   receiving: (c) => ({ ...progressWords(c, { done: 0, part: 0 }), main: openApp }),
-  text: (c) => ({ title: c.text, note: t('pasteNow', c), pictures: [h('span', {}, icon('text'))], copy: true, main: copy }),
+  text: (c) => ({ title: c.text, note: t('pasteNow', c), pictures: [h('span', {}, icon('text'))], copy: true, open: c.link && 'open', main: copy }),
   link: (c) => ({
     title: new URL(c.link).host.replace(/^www\./, ''),
     note: t('linkFrom', c),
@@ -56,7 +56,7 @@ function say(title, note) {
 }
 
 function draw(c) {
-  const kind = URL.canParse(c.link) ? 'link' : c.kind;
+  const kind = c.only_link && URL.canParse(c.link) ? 'link' : c.kind;
   const { title, note, pictures = [], copy: copies, open, main = visit } = KINDS[kind](c);
   // Every button belongs to its own card, as the next one can arrive while this one is still in sight.
   const act = () => main(c, open);
@@ -66,7 +66,7 @@ function draw(c) {
   $('#close').onclick = () => leave(c);
   $('#pictures').replaceChildren(...pictures);
   $('#tools').replaceChildren(...inOrder([
-    open && h('button', { class: 'tool', title: t(open), 'aria-label': t(open), onclick: act }, icon(open === 'open' ? 'open' : 'folder')),
+    open && h('button', { class: 'tool', title: t(open), 'aria-label': t(open), onclick: () => visit(c, open) }, icon(open === 'open' ? 'open' : 'folder')),
     copies && h('button', { class: 'btn primary', id: 'copy', onclick: () => copy(c) }, t('copy')),
   ].filter(Boolean)));
 }

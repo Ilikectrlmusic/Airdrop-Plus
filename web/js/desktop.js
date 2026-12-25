@@ -1,4 +1,4 @@
-import { $, bump, collapse, extension, formatSize, formatTime, h, icon, swap } from './dom.js';
+import { $, bump, collapse, extension, formatSize, formatTime, h, hitsControl, icon, shortLink, swap } from './dom.js';
 import { t } from './desktop-text.js';
 import { openSettings } from './desktop-dialogs.js';
 import { openGuide } from './guide.js';
@@ -277,6 +277,7 @@ function statusText(item) {
 }
 
 function itemTitle(item) {
+  if (item.only_link) return shortLink(item.link);
   return item.kind === 'text' ? item.text.trim().replace(/\s+/g, ' ').slice(0, 160) || t('text') : item.name;
 }
 
@@ -293,16 +294,26 @@ function buildRow(item) {
     node.replaceChildren(icon('check'));
     setTimeout(() => node.replaceChildren(icon('copy')), 1400);
   };
+  const open = () => action('open', 'open', fileAction('open_item'));
+  // The first one is also what a click anywhere on the row does.
+  const actions = isText
+    ? [item.link && open(), action('copy', 'copy', copy)]
+    : [open(), action('folder', 'reveal', fileAction('reveal_item'))];
+  if (item.link && !item.only_link) actions.reverse();
   const row = h('li', { class: 'item', 'data-id': item.id },
     h('div', { class: 'face' },
-      isText ? icon('text') : h('span', { class: 'ext' }, extension(item.name) || icon('file')),
+      isText ? icon(item.only_link ? 'link' : 'text') : h('span', { class: 'ext' }, extension(item.name) || icon('file')),
       h('span', { class: item.dir === 'out' ? 'way out' : 'way' }, icon(item.dir === 'out' ? 'up' : 'down'))),
     h('div', { class: 'item-text' }, h('strong', { title: isText ? null : item.name }, itemTitle(item)), h('span', {})),
     h('span', { class: 'status' }),
     h('div', { class: 'item-actions' },
-      isText ? action('copy', 'copy', copy) : [action('open', 'open', fileAction('open_item')), action('folder', 'reveal', fileAction('reveal_item'))],
+      actions,
       action('close', 'remove', () => app.api.remove_item(item.id))));
-  if (!isText) row.addEventListener('dblclick', fileAction('open_item'));
+  row.addEventListener('click', (e) => {
+    // Only the first click of a double click counts, and none that ends a text selection.
+    if (e.detail > 1 || hitsControl(e) || String(getSelection())) return;
+    $('.item-actions button', row).click();
+  });
   loadThumb(item).then((src) => src && $('.face > .ext', row)?.replaceWith(h('img', { src, alt: '' })));
   return row;
 }

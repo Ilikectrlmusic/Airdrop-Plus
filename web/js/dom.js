@@ -61,6 +61,12 @@ export function swap(node, ...children) {
   node.classList.add('rise');
 }
 
+/** Whether a click landed on a control of its own. Asks for the way it took, as the icon it hit may be gone by now. */
+export const hitsControl = (event) => event.composedPath().some((node) => node.matches?.('button, a'));
+
+/** An address the way people read it. */
+export const shortLink = (link) => link.replace(/^https?:\/\/(www\.)?/i, '');
+
 /** Shrink a row to nothing, then remove it. */
 export async function collapse(row) {
   row.style.overflow = 'hidden';

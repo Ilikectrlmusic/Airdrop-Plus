@@ -19,7 +19,7 @@ from PIL import Image
 from clipboard import ClipboardUtil
 from config import DEFAULT_KEY, Config
 from desktop_ui import Api
-from hub import Hub
+from hub import Hub, find_link
 from server import Server
 
 KEY = {'Authorization': 'test', 'ShortcutVersion': '1.5'}
@@ -270,12 +270,12 @@ class WebAppTests(unittest.TestCase):
 
     def test_only_a_plain_web_address_opens_in_the_browser(self):
         api = Api(Mock(), self.hub, 'app.py', dict)
-        for text, opens in ((' https://example.com/a?b=c#d\n', True), ('HTTP://EXAMPLE.COM', True),
-                            ('see https://example.com', False), ('file:///C:/Windows', False),
-                            ('javascript:alert(1)', False), ('https://a.b/" --flag', False), ('https://a.b/"x', False)):
+        for text, opened in ((' https://example.com/a?b=c#d\n', 'https://example.com/a?b=c#d'), ('HTTP://EXAMPLE.COM', 'HTTP://EXAMPLE.COM'),
+                             ('see https://example.com', 'https://example.com'), ('file:///C:/Windows', ''),
+                             ('javascript:alert(1)', ''), ('https://a.b/" --flag', 'https://a.b/'), ('https://a.b/"x', 'https://a.b/')):
             with self.subTest(text), patch('desktop_ui.webbrowser.open', return_value=True) as browser:
-                self.assertEqual(api.open_item(self.hub.add('in', 'text', '', text=text)['id']), opens)
-                self.assertEqual([call.args for call in browser.call_args_list], [(text.strip(),)] if opens else [])
+                self.assertEqual(api.open_item(self.hub.add('in', 'text', '', text=text)['id']), bool(opened))
+                self.assertEqual([call.args for call in browser.call_args_list], [(opened,)] if opened else [])
 
     def test_very_long_name_keeps_its_extension(self):
         self.assertEqual(self.upload('L' * 240 + '.pdf', b'x', as_file='1'), 200)
@@ -318,6 +318,31 @@ class WebAppTests(unittest.TestCase):
         self.hub.stop_incoming()
         self.hub.begin_incoming(2)
         self.assertEqual(self.hub.snapshot()['incoming'], {'total': 2, 'done': 0, 'part': 0.0})
+
+
+class LinkTests(unittest.TestCase):
+    def test_the_first_address_in_a_text_is_found(self):
+        for text, expected in {
+            'https://a.b/c?d=1#e': ('https://a.b/c?d=1#e', True),
+            ' HTTP://a.b\n': ('HTTP://a.b', True),
+            'www.example.com/x': ('https://www.example.com/x', True),
+            'See (https://a.b/c), then https://d.e': ('https://a.b/c', False),
+            'https://en.wikipedia.org/wiki/Foo_(bar) is good': ('https://en.wikipedia.org/wiki/Foo_(bar)', False),
+            'Meet me at platform 4': ('', False),
+            'me@www.example.com': ('', False),
+            'www. is short for that': ('', False),
+            'javascript:alert(1)': ('', False),
+            'file:///C:/Windows': ('', False),
+            'http://[broken': ('', False),
+            'http://a.b:99999/x': ('', False),
+            '\u770b\u770bhttps://a.b': ('https://a.b', False),
+            'https://': ('', False),
+            '': ('', False),
+        }.items():
+            self.assertEqual(find_link(text), expected, text)
+
+    def test_only_texts_carry_an_address(self):
+        self.assertEqual(Hub().add('in', 'file', 'https://a.b', text='https://a.b')['link'], '')
 
 
 class KeyTests(unittest.TestCase):

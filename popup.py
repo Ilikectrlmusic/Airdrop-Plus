@@ -17,7 +17,7 @@ import win32con
 import win32gui
 
 from desktop_ui import Api, DesktopWindow, asset_server, is_openable
-from hub import Hub, is_image_name, web_link
+from hub import Hub, is_image_name
 from notifier import INotifier, Notifier
 from utils import is_screen_reader_on
 
@@ -122,7 +122,8 @@ class Popup(INotifier):
                 'kind': 'text',
                 'ids': ids,
                 'text': last['text'][:MAX_TEXT_CHARS],
-                'link': web_link(last['text']),
+                'link': last['link'],
+                'only_link': last['only_link'],
                 'phone': phone.get('name', 'phone'),
             })
             return

@@ -13,6 +13,7 @@ import shutil
 import tempfile
 import threading
 import time
+import urllib.parse
 from typing import Callable
 
 from PIL import Image, ImageOps
@@ -31,17 +32,32 @@ IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.heic', '
 
 
 # Without the characters no address may contain, so nothing can slip into the browser's command line.
-WEB_LINK = re.compile(r'https?://[^\s"<>\\^`{|}]+', re.IGNORECASE)
+WEB_LINK = re.compile(r'(?<![A-Za-z0-9_@.])(?:https?://|www\.(?=\w))[^\s"<>\\^`{|}]+', re.IGNORECASE)
 
 
 def is_image_name(name: str) -> bool:
     return os.path.splitext(name)[1].lower() in IMAGE_EXTENSIONS
 
 
-def web_link(text: str) -> str:
-    """The address, when a text is nothing but one. Otherwise empty."""
+def find_link(text: str) -> tuple[str, bool]:
+    """The first web address in a text, and whether the text is nothing else. ('', False) without one."""
     text = text.strip()
-    return text if WEB_LINK.fullmatch(text) else ''
+    match = WEB_LINK.search(text)
+    if not match:
+        return '', False
+    found = match.group()
+    if found != text:
+        # The end of the sentence is not part of the address. A bracket is, when it was opened there.
+        found = found.rstrip('.,;:!?\'*_~')
+        if found.endswith(')') and '(' not in found:
+            found = found.rstrip(').,;:!?')
+    link = found if found.lower().startswith('http') else f'https://{found}'
+    try:
+        parts = urllib.parse.urlsplit(link)
+        host = parts.port != 0 and parts.hostname  # asking for the port checks it
+    except ValueError:
+        return '', False
+    return (link, found == text) if host else ('', False)
 
 
 @functools.lru_cache(maxsize=128)
@@ -94,6 +110,7 @@ class Hub:
 
     def add(self, direction: str, kind: str, name: str, *, path: str = '', text: str = '',
             size: int = 0, status: str = 'done') -> dict:
+        link, only_link = find_link(text) if kind == 'text' else ('', False)
         item = {
             # Doubles as the capability in the phone's download URL, so keep it unguessable.
             'id': secrets.token_urlsafe(16),
@@ -102,6 +119,8 @@ class Hub:
             'name': name,
             'path': path,
             'text': text[:MAX_TEXT_CHARS],
+            'link': link,
+            'only_link': only_link,
             'size': size,
             'status': status,
             'ts': time.time(),

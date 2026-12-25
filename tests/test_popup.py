@@ -31,7 +31,9 @@ class PopupTests(unittest.TestCase):
         card = self.shown(item)
         self.assertEqual((card['kind'], card['ids'], card['phone'], card['link']), ('text', [item['id']], 'iPhone', ''))
         self.assertEqual(len(card['text']), MAX_TEXT_CHARS)
-        self.assertEqual(self.shown(self.hub.add('in', 'text', '', text=' https://a.b/c '))['link'], 'https://a.b/c')
+        for text, only in ((' https://a.b/c ', True), ('Look: https://a.b/c.', False)):
+            card = self.shown(self.hub.add('in', 'text', '', text=text))
+            self.assertEqual((card['link'], card['only_link']), ('https://a.b/c', only))
 
     def test_files_offer_what_is_safe(self):
         card = self.shown(self.file('bill.pdf'))

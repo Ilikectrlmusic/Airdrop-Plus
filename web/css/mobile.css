@@ -40,13 +40,16 @@ main { min-height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex
 
 .inbox { padding-top: 24px; animation: rise .7s var(--ease); }
 .inbox h2 { font-size: 16px; padding-bottom: 6px; }
-.item { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.item { cursor: pointer; display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; border-top: 1px solid var(--rule); }
 .face { width: 48px; height: 48px; border-radius: 12px; background: var(--well); color: var(--ink-2); display: grid; place-items: center; flex: none; overflow: hidden; }
 .face img { width: 100%; height: 100%; object-fit: cover; }
 .item-text { flex: 1; min-width: 0; }
 .item-text strong { font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.address strong { display: block; white-space: nowrap; text-overflow: ellipsis; }
 .item-text span { font-size: 13px; color: var(--ink-2); }
-.item .btn { min-height: 44px; min-width: 88px; padding: 0 16px; }
+.item-actions { display: flex; gap: 8px; flex: none; }
+.item .btn { min-height: 44px; min-width: 76px; padding: 0 16px; }
+.item .btn.small { order: -1; min-width: 44px; padding: 0; }
 .ext { font: 600 12px/1 var(--mono); letter-spacing: -.02em; }
 .item .btn.done { background: transparent; color: var(--ink-2); }
 

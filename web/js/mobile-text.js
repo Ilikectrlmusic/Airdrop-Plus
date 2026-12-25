@@ -29,6 +29,7 @@ const strings = {
   save: 'Save',
   saved: 'Saved',
   view: 'View',
+  open: 'Open',
   copy: 'Copy',
   copied: 'Copied',
   copyFailed: 'Copying failed. Touch and hold the text to select it.',

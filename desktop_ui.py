@@ -28,7 +28,7 @@ from webview.dom import DOMEventHandler
 from clipboard import ClipboardUtil
 from config import DEFAULT_KEY, Config
 from firewall import ensure_network_permission
-from hub import Hub, thumbnail, web_link
+from hub import Hub, thumbnail
 from startup import set_startup_enabled
 from utils import show_in_folder
 
@@ -183,9 +183,8 @@ class Api:
 
     def open_item(self, item_id: str) -> bool:
         item = self._hub.get(item_id)
-        link = web_link(item['text']) if item else ''
-        if link:
-            return webbrowser.open(link)
+        if item and item['link']:
+            return webbrowser.open(item['link'])
         if item is None or not os.path.exists(item['path']):
             return False
         if is_openable(item['path']):
