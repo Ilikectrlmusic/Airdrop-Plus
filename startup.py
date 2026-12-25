@@ -19,7 +19,8 @@ def _build_startup_command(entry_script: Optional[str] = None) -> str:
 
 
 def set_startup_enabled(enabled: bool, entry_script: Optional[str] = None):
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+    # A fresh Windows account does not have this key yet.
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
         if enabled:
             winreg.SetValueEx(key, VALUE_NAME, 0, winreg.REG_SZ, _build_startup_command(entry_script))
             return

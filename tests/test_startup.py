@@ -3,10 +3,11 @@ import sys
 import tempfile
 import unittest
 import uuid
+import winreg
 from unittest.mock import patch
 
 from config import DEFAULT_KEY, Config, own_copy
-from startup import repair_startup
+from startup import VALUE_NAME, repair_startup
 from utils import is_first_copy
 
 SHIPPED = '[config]\nkey = 123456\nsave_path =\nport = 53843\nbasic_notifier = 0\ndevice_id =\n\n[info]\nversion = {}\n'
@@ -57,6 +58,14 @@ class InstalledAppTests(unittest.TestCase):
             with patch.object(sys, 'frozen', False):
                 repair_startup(True)
             write.assert_called_once()
+
+    def test_startup_works_on_a_fresh_windows_account(self):
+        key = f'Software\\AirDrop-test-{uuid.uuid4()}'
+        with patch('startup.RUN_KEY', key):
+            repair_startup(True)
+        self.addCleanup(winreg.DeleteKey, winreg.HKEY_CURRENT_USER, key)
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as made:
+            self.assertIn(sys.executable, winreg.QueryValueEx(made, VALUE_NAME)[0])
 
     def test_only_one_copy_runs(self):
         name = f'AirDrop-test-{uuid.uuid4()}'
