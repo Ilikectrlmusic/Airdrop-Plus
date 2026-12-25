@@ -27,6 +27,11 @@ import utils
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
 # Types the phone may render in the page. SVG and HTML stay downloads: they can carry scripts.
 INLINE_IMAGE_TYPES = {'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp', 'image/heic', 'image/heif'}
+# Windows may know other names for these, which Safari does not play.
+for extension, mime in {'.mov': 'video/quicktime', '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4',
+                        '.aac': 'audio/aac', '.wav': 'audio/wav'}.items():
+    mimetypes.add_type(mime, extension)
+
 WEB_CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 
 
@@ -520,7 +525,7 @@ class Server:
         def download(item_id: str):
             item = self._offered_file(item_id)
             mime = mimetypes.guess_type(item['name'])[0] or 'application/octet-stream'
-            inline = request.args.get('inline') == '1' and mime in INLINE_IMAGE_TYPES
+            inline = request.args.get('inline') == '1' and (mime in INLINE_IMAGE_TYPES or mime.startswith(('video/', 'audio/')))
             if not inline:
                 self.hub.set_status(item_id, 'saved')
             return flask.send_file(item['path'], mimetype=mime, as_attachment=not inline, download_name=item['name'])

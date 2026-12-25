@@ -367,11 +367,8 @@ function copyText(text) {
 
 const markSaved = (item) => request(`/api/items/${item.id}/saved`, { method: 'POST' }).catch(() => {});
 
-/** A web app on the home screen has no browser around it: a download takes the place of the page, with no way back.
-    So links and downloads go to Safari, by its own address type. Nothing on iOS lets a web app ask for another browser.
-    iOS 16 does not know that type and gets the plain address. */
-const inOwnWindow = navigator.standalone && !/ OS 1[0-46]_/.test(navigator.userAgent);
-const outside = (address) => (inOwnWindow ? `x-safari-${address.startsWith('/') ? location.origin : ''}${address}` : address);
+/** Safari plays these on the page itself, while they load. */
+const plays = (item) => item.kind === 'file' && /\.(mov|mp4|m4v|mp3|m4a|aac|wav)$/i.test(item.name);
 
 function copyButton(item, small) {
   const done = item.status === 'saved' && !item.only_link;
@@ -387,7 +384,7 @@ function copyButton(item, small) {
 }
 
 const openLink = (item, small) => h('a', {
-  class: `btn${small ? ' small' : ''}`, href: outside(item.link), target: inOwnWindow ? null : '_blank', rel: 'noopener noreferrer',
+  class: `btn${small ? ' small' : ''}`, href: item.link, target: '_blank', rel: 'noopener noreferrer',
   'aria-label': small ? t('open') : null, onclick: () => markSaved(item),
 }, small ? icon('open') : t('open'));
 
@@ -400,13 +397,14 @@ function rowActions(item) {
 
 function saveLink(item) {
   const done = item.status === 'saved';
-  return h('a', { class: `btn${done ? ' done' : ''}`, href: outside(`/dl/${item.id}`), download: inOwnWindow ? null : item.name }, t(done ? 'saved' : 'save'));
+  return h('a', { class: `btn${done ? ' done' : ''}`, href: `/dl/${item.id}`, download: item.name }, t(done ? 'saved' : 'save'));
 }
 
 function buildRow(item) {
   const isText = item.kind === 'text';
   const isImage = item.kind === 'image';
-  const face = h(isImage ? 'button' : 'div', { class: 'face', 'aria-label': isImage ? t('view') : null, onclick: isImage && (() => view(item)) },
+  const canView = isImage || plays(item);
+  const face = h(canView ? 'button' : 'div', { class: 'face', 'aria-label': canView ? t('view') : null, onclick: canView && (() => view(item)) },
     isText ? icon(item.only_link ? 'link' : 'text') : h('span', { class: 'ext' }, extension(item.name) || icon('file')));
   if (isImage) {
     const image = h('img', { src: `/dl/${item.id}/thumb`, alt: '' });
@@ -419,7 +417,9 @@ function buildRow(item) {
       h('span', {}, isText ? time : `${formatSize(item.size)}, ${time}`)),
     h('div', { class: 'item-actions' }, rowActions(item)));
   row.addEventListener('click', (e) => {
-    if (!hitsControl(e) && !String(getSelection())) $('.item-actions > *', row).click();
+    if (hitsControl(e) || String(getSelection())) return;
+    if (plays(item)) view(item);
+    else $('.item-actions > *', row).click();
   });
   return row;
 }
@@ -444,13 +444,20 @@ function applyItems(items) {
 
 const viewer = $('#viewer');
 function view(item) {
-  $('#viewer-image').src = `/dl/${item.id}?inline=1`;
-  $('#viewer-save').replaceWith(h('a', { id: 'viewer-save', class: 'btn', href: outside(`/dl/${item.id}`), download: inOwnWindow ? null : item.name }, t('save')));
+  const media = plays(item);
+  $('#viewer-image').hidden = $('#viewer-hint').hidden = media;
+  $('#viewer-media').hidden = !media;
+  $(media ? '#viewer-media' : '#viewer-image').src = `/dl/${item.id}?inline=1`;
+  $('#viewer-save').replaceWith(h('a', { id: 'viewer-save', class: 'btn', href: `/dl/${item.id}`, download: item.name }, t('save')));
   viewer.showModal();
-  markSaved(item);
+  if (!media) markSaved(item);
 }
 $('#viewer-close').addEventListener('click', () => viewer.close());
-viewer.addEventListener('close', () => $('#viewer-image').removeAttribute('src'));
+viewer.addEventListener('close', () => {
+  $('#viewer-image').removeAttribute('src');
+  $('#viewer-media').removeAttribute('src');
+  $('#viewer-media').load(); // stops the sound and the download
+});
 
 // ---- boot --------------------------------------------------------------------------
 

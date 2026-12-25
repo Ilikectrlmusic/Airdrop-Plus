@@ -102,6 +102,14 @@ class WebAppTests(unittest.TestCase):
                 self.assertEqual(attached, not item['name'].endswith('.png'), item['name'])
                 self.assertEqual(r.headers['X-Content-Type-Options'], 'nosniff')
 
+    def test_video_and_sound_play_in_pieces(self):
+        for name, mime in {'a.MOV': 'video/quicktime', 'b.mp4': 'video/mp4', 'c.mp3': 'audio/mpeg'}.items():
+            self.hub.send_files([self.file(name, b'0123456789')])
+            item = next(i for i in self.state()['items'] if i['name'] == name)
+            with self.client.get(f"/dl/{item['id']}?inline=1", headers={'Range': 'bytes=2-5'}) as r:
+                self.assertEqual((r.status_code, r.data, r.mimetype), (206, b'2345', mime))
+                self.assertNotIn('attachment', r.headers['Content-Disposition'])
+
     def test_thumbnail_is_small_jpeg(self):
         self.hub.send_files([self.png()])
         r = self.client.get(f"/dl/{self.state()['items'][0]['id']}/thumb")
