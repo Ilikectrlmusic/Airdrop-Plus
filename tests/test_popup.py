@@ -36,7 +36,8 @@ class PopupTests(unittest.TestCase):
     def test_files_offer_what_is_safe(self):
         card = self.shown(self.file('bill.pdf'))
         self.assertEqual((card['name'], card['folder'], card['openable']), ('bill.pdf', 'Downloads', True))
-        self.assertFalse(self.shown(self.file('setup.exe'))['openable'])
+        for name in ('setup.exe', 'songs.m3u', 'LIVE.ASX'):
+            self.assertFalse(self.shown(self.file(name))['openable'], name)
 
         photos = [self.file(f'{n}.jpg', 'image') for n in range(5)]
         card = self.shown(*photos)

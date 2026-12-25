@@ -47,6 +47,8 @@ DESKTOP_CSP = (
 # Opened with their default app on click. Anything else is only shown in Explorer,
 # so a program received from the phone never runs from this window.
 OPENABLE_PREFIXES = ('image/', 'video/', 'audio/')
+# These count as audio or video too, but make the player fetch whatever addresses they contain.
+PLAYLISTS = ('.m3u', '.m3u8', '.pls', '.asx', '.wax', '.wvx', '.wmx')
 WINDOW_BG = {'light': '#F3F5F7', 'dark': '#101317'}
 
 
@@ -55,6 +57,8 @@ def _qr(text: str) -> list[str]:
 
 
 def is_openable(path: str) -> bool:
+    if path.lower().endswith(PLAYLISTS):
+        return False
     mime = mimetypes.guess_type(path)[0] or ''
     return mime == 'application/pdf' or (mime.startswith(OPENABLE_PREFIXES) and mime != 'image/svg+xml')
 
