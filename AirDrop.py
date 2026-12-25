@@ -9,6 +9,7 @@ from config import Config, own_copy
 from desktop_ui import Api, DesktopWindow, bring_to_front, running_window, tray_icon
 from firewall import is_blocked
 from hub import Hub, clear_clipboard_images
+from log import log, start_log
 import utils
 from mdns import MdnsAdvertiser
 from notifier import INotifier, create_notifier
@@ -54,7 +55,9 @@ def _choose_notifier() -> INotifier:
 
 
 SHIPPED_CONFIG = os.path.join(SCRIPT_DIR, 'config', 'config.ini')
-config = Config(own_copy(SHIPPED_CONFIG), SHIPPED_CONFIG)
+CONFIG_PATH = own_copy(SHIPPED_CONFIG)
+config = Config(CONFIG_PATH, SHIPPED_CONFIG)
+start_log(os.path.dirname(CONFIG_PATH))
 hub = Hub()
 notifier = _choose_notifier()
 mdns_advertiser: MdnsAdvertiser | None = None
@@ -211,6 +214,7 @@ def run_ui():
     icon.run_detached()
 
     window.run()
+    log.info('Closed')
 
     stop_event.set()
     icon.stop()
@@ -261,5 +265,6 @@ def run_main_loop():
 
 
 if __name__ == '__main__':
+    log.info('AirDrop %s started', config.version)
     start_server()
     run_main_loop()

@@ -7,3 +7,4 @@ __pycache__/
 /config/config.local.ini
 /build/
 /dist/
+/config/airdrop.log*

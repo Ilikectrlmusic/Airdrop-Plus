@@ -128,6 +128,8 @@ The folder, startup options, key and port are in Settings; the rest is only in t
 | `show_icon` | Set to `0` to run without a tray icon and without a window. |
 | `basic_notifier` | Set to `1` for Windows' plain notifications instead of the card. |
 
+`airdrop.log` in the same folder notes when the app started, closed or failed. It never contains the key or anything you sent.
+
 ## Build it yourself
 
 This needs Python 3.10 or newer and no administrator:
