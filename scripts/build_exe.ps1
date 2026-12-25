@@ -6,9 +6,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$specPath = Join-Path $repoRoot "AirDropPlus.spec"
-$distDir = Join-Path $repoRoot "dist\AirDropPlus"
-$buildDir = Join-Path $repoRoot "build\AirDropPlus"
+$specPath = Join-Path $repoRoot "AirDrop.spec"
+$distDir = Join-Path $repoRoot "dist\AirDrop"
+$buildDir = Join-Path $repoRoot "build\AirDrop"
 
 if (-not (Test-Path $specPath)) {
     throw "PyInstaller spec not found: $specPath"

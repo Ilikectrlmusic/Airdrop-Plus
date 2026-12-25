@@ -119,7 +119,7 @@ def _start_http_server_thread():
         return
     server_thread = threading.Thread(
         target=_run_http_server,
-        name='AirDropPlus-HTTPServer',
+        name='AirDrop-HTTPServer',
         daemon=True,
     )
     server_thread.start()
@@ -184,7 +184,7 @@ def _start_recovery_monitor(initial_signature: tuple[str, ...]):
 
     recovery_thread = threading.Thread(
         target=lambda: _recovery_monitor(initial_signature),
-        name='AirDropPlus-RecoveryMonitor',
+        name='AirDrop-RecoveryMonitor',
         daemon=True,
     )
     recovery_thread.start()

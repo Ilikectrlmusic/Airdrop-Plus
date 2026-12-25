@@ -25,7 +25,7 @@ class MdnsAdvertiser:
         self.zeroconf = Zeroconf(ip_version=IPVersion.V4Only)
         self.service_info = ServiceInfo(
             type_='_http._tcp.local.',
-            name=f'AirDropPlus-{self.host_label}._http._tcp.local.',
+            name=f'AirDrop-{self.host_label}._http._tcp.local.',
             addresses=[address],
             port=self.port,
             properties={'device_id': self.host_label},

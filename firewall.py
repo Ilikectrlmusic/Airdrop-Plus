@@ -3,8 +3,8 @@ import subprocess
 
 from win_elevate import TASK_CONFIGURE_FIREWALL, is_windows_admin, run_elevated_task
 
-RULE_INBOUND = "AirDrop Plus Public Inbound"
-RULE_OUTBOUND = "AirDrop Plus Public Outbound"
+RULE_INBOUND = "AirDrop Public Inbound"
+RULE_OUTBOUND = "AirDrop Public Outbound"
 
 
 def _run_netsh(arguments: list[str], check: bool = False):

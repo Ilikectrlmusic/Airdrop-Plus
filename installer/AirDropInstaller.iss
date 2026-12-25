@@ -1,10 +1,10 @@
-#define MyAppName "AirDrop Plus"
+#define MyAppName "AirDrop"
 #define MyAppVersion "1.7"
-#define MyAppPublisher "Ilikectrlmusic"
-#define MyAppURL "https://github.com/Ilikectrlmusic/Airdrop-Plus"
-#define MyAppExeName "AirDropPlus.exe"
+#define MyAppPublisher "vinitgirdhar"
+#define MyAppURL "https://github.com/vinitgirdhar/Airdrop"
+#define MyAppExeName "AirDrop.exe"
 #ifndef MyAppSourceDir
-  #define MyAppSourceDir "..\dist\AirDropPlus"
+  #define MyAppSourceDir "..\dist\AirDrop"
 #endif
 
 [Setup]
@@ -26,7 +26,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 OutputDir=..\dist\installer
-OutputBaseFilename=AirDropPlus-Setup
+OutputBaseFilename=AirDrop-Setup
 Compression=lzma2
 SolidCompression=yes
 UsePreviousAppDir=yes
@@ -98,9 +98,9 @@ end;
 
 procedure RemoveAutoStartRegistry();
 begin
-  RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AirDropPlus');
-  RegDeleteValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AirDropPlus');
-  RegDeleteValue(HKLM64, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AirDropPlus');
+  RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AirDrop');
+  RegDeleteValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AirDrop');
+  RegDeleteValue(HKLM64, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AirDrop');
 end;
 
 function IsBonjourInstalled: Boolean;

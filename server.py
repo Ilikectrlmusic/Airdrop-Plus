@@ -82,7 +82,7 @@ class Server:
         self._notify_queue: queue.Queue = queue.Queue(maxsize=200)
         self._notify_thread = threading.Thread(
             target=self._notify_worker,
-            name='AirDropPlus-Notifier',
+            name='AirDrop-Notifier',
             daemon=True,
         )
         self._notify_thread.start()
@@ -170,7 +170,7 @@ class Server:
             connection_limit=256,
             channel_timeout=45,
             cleanup_interval=15,
-            ident='AirDropPlus',
+            ident='AirDrop',
             recv_bytes=256 * 1024,
             max_request_body_size=self.MAX_UPLOAD_BYTES,
         )

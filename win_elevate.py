@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 
-ELEVATED_TASK_FLAG = "--airdropplus-elevated-task"
+ELEVATED_TASK_FLAG = "--airdrop-elevated-task"
 TASK_WRITE_CONFIG = "write-config"
 TASK_CONFIGURE_FIREWALL = "configure-firewall"
 
@@ -61,7 +61,7 @@ def _get_python_launcher() -> str:
 
 def _get_entry_script() -> str:
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    candidate = os.path.join(base_dir, "AirDropPlus.py")
+    candidate = os.path.join(base_dir, "AirDrop.py")
     if os.path.exists(candidate):
         return candidate
     return os.path.abspath(sys.argv[0])

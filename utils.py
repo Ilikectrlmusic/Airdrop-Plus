@@ -16,7 +16,7 @@ def avoid_duplicate_filename(save_path, filename):
     return filename
 
 def is_program_running():
-    program_name = "AirDropPlus.exe"
+    program_name = "AirDrop.exe"
     count: int = 0
     for process in psutil.process_iter((['name'])):
         if process.info['name'] == program_name:
@@ -108,7 +108,7 @@ def get_network_signature() -> tuple[str, ...]:
     return tuple([primary, *extras])
 
 
-def wait_for_parent_restart_exit(env_key: str = 'AIRDROPPLUS_RESTART_PARENT_PID', timeout_seconds: float = 12.0):
+def wait_for_parent_restart_exit(env_key: str = 'AIRDROP_RESTART_PARENT_PID', timeout_seconds: float = 12.0):
     raw_pid = os.environ.pop(env_key, '').strip()
     if not raw_pid.isdigit():
         return

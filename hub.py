@@ -24,7 +24,7 @@ WEB_APP_SILENCE_SECONDS = 15.0
 # JPEG can be read at a reduced size, everything else has to be unpacked completely first.
 MAX_FULL_DECODE_PIXELS = 50_000_000
 THUMBNAIL_FORMATS = ('JPEG', 'PNG', 'GIF', 'WEBP', 'BMP')
-CLIPBOARD_DIR = os.path.join(tempfile.gettempdir(), 'AirDropPlus')
+CLIPBOARD_DIR = os.path.join(tempfile.gettempdir(), 'AirDrop')
 IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.heic', '.heif'}
 
 

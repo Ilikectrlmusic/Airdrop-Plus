@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="static/icon.png" width="128" height="128" alt="AirDrop Plus icon" />
+  <img src="static/icon.png" width="128" height="128" alt="AirDrop icon" />
 </p>
 
-<h1 align="center">AirDrop Plus</h1>
+<h1 align="center">AirDrop</h1>
 
 <p align="center">Send photos, files and copied text between an iPhone and a Windows PC over your own Wi-Fi.</p>
 
@@ -28,7 +28,7 @@
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python AirDropPlus.py
+.venv\Scripts\python AirDrop.py
 ```
 
 Closing the window keeps the app receiving in the tray. Start it again, or click the tray icon, to bring the window back. `--background` starts it in the tray.
@@ -41,7 +41,7 @@ Run the tests with:
 
 ## Connect the iPhone
 
-1. Open AirDrop Plus on the PC and follow the short setup.
+1. Open AirDrop on the PC and follow the short setup.
 2. Point the iPhone camera at the code and open the link.
 3. Optional: in Safari, choose Share, then Add to Home Screen.
 
@@ -129,7 +129,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_exe.ps1 -CleanOutput
 For the installer with Bonjour included, install Inno Setup into `installer\InnoSetup`, put `Bonjour64.msi` into `installer\`, then run:
 
 ```powershell
-.\installer\InnoSetup\ISCC.exe .\installer\AirDropPlusInstaller.iss
+.\installer\InnoSetup\ISCC.exe .\installer\AirDropInstaller.iss
 ```
 
 ## License

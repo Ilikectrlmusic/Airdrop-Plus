@@ -16,7 +16,7 @@ const strings = {
   useName: 'Use the device name instead',
   useShortcut: 'Set up the iOS Shortcut',
   back: 'Back',
-  qrLabel: 'QR code that opens AirDrop Plus on your phone',
+  qrLabel: 'QR code that opens AirDrop on your phone',
 
   homeTitle: 'Drop files anywhere to send',
   dropTitle: 'Let go to send',
@@ -75,15 +75,15 @@ const strings = {
   save_failed: 'Settings were not saved. {detail}',
 
   guideTitle: 'Send from the share sheet',
-  guideBody: 'The iOS Shortcut adds AirDrop Plus to every share menu and to Back Tap.',
+  guideBody: 'The iOS Shortcut adds this PC to every share menu and to Back Tap.',
   step1: 'Install the Shortcut',
   step1Body: 'Scan the code with your iPhone camera, then tap Add Shortcut.',
   step2: 'Enter these three values',
-  step2Body: 'In the Shortcuts app, tap the three dots on AirDrop Plus and replace the example values.',
+  step2Body: 'In the Shortcuts app, tap the three dots on the one you just added and replace the example values.',
   step3: 'Add it to your Home Screen',
   step3Body: 'Tap the name at the top of the Shortcut, then Add to Home Screen.',
   step4: 'Run it with a double tap',
-  step4Body: 'On iPhone 8 or later: Settings, Accessibility, Touch, Back Tap, Double Tap, AirDrop Plus.',
+  step4Body: 'On iPhone 8 or later: Settings, Accessibility, Touch, Back Tap, Double Tap, then the Shortcut you added.',
 };
 
 // t() fills {name} style placeholders.

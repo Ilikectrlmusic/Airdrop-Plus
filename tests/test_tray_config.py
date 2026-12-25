@@ -36,11 +36,11 @@ class TrayConfigTests(unittest.TestCase):
         self.assertIn('key = new', result)
 
     def main_loop(self, visible):
-        tree = ast.parse(Path('AirDropPlus.py').read_text(encoding='utf-8-sig'))
+        tree = ast.parse(Path('AirDrop.py').read_text(encoding='utf-8-sig'))
         function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'run_main_loop')
         scope = {'config': SimpleNamespace(show_icon=visible), 'run_ui': Mock(), 'stop_event': Mock()}
         scope['stop_event'].wait.side_effect = [False, True]
-        exec(compile(ast.Module(body=[function], type_ignores=[]), 'AirDropPlus.py', 'exec'), scope)
+        exec(compile(ast.Module(body=[function], type_ignores=[]), 'AirDrop.py', 'exec'), scope)
         scope['run_main_loop']()
         return scope
 

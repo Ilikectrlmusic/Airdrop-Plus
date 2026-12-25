@@ -5,7 +5,7 @@ from typing import Optional
 
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-VALUE_NAME = "AirDropPlus"
+VALUE_NAME = "AirDrop"
 # Windows starts the app with this so it waits in the tray instead of opening a window.
 BACKGROUND_FLAG = "--background"
 

@@ -8,4 +8,4 @@ __pycache__/
 /build/
 /dist/
 /installer/*
-!/installer/AirDropPlusInstaller.iss
+!/installer/AirDropInstaller.iss

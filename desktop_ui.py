@@ -32,7 +32,7 @@ from firewall import ensure_public_network_permission
 from hub import Hub, thumbnail
 from startup import set_startup_enabled
 
-WINDOW_TITLE = 'AirDrop Plus'
+WINDOW_TITLE = 'AirDrop'
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(BASE_DIR, 'web')
 STATIC_DIR = os.path.join(BASE_DIR, 'static')
@@ -83,7 +83,7 @@ def restart_application(entry_script: str):
     subprocess.Popen(
         command,
         cwd=os.path.dirname(entry_script),
-        env={**os.environ, 'AIRDROPPLUS_RESTART_PARENT_PID': str(os.getpid())},
+        env={**os.environ, 'AIRDROP_RESTART_PARENT_PID': str(os.getpid())},
         creationflags=flags,
     )
     os._exit(0)
@@ -310,7 +310,7 @@ def bring_to_front(handle: int) -> None:
 
 def tray_icon(window: 'DesktopWindow') -> Icon:
     menu = Menu(
-        MenuItem('Open AirDrop Plus', lambda: window.show(), default=True),
+        MenuItem('Open AirDrop', lambda: window.show(), default=True),
         MenuItem('Exit', lambda: window.quit()),
     )
     icon = Icon(WINDOW_TITLE, Image.open(os.path.join(STATIC_DIR, 'icon.ico')), WINDOW_TITLE, menu)

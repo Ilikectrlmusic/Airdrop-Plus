@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "name": "airdrop_plus_api",
+  "name": "airdrop_api",
   "type": "collection",
   "ignore": [
     "node_modules",
