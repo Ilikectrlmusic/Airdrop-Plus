@@ -1,99 +1,124 @@
+"""Windows Firewall: whether it keeps phones out, and letting them in."""
+import logging
 import os
 import subprocess
+import time
+from contextlib import contextmanager
+from functools import lru_cache
+from typing import Iterator, NamedTuple
 
-from win_elevate import TASK_CONFIGURE_FIREWALL, is_windows_admin, run_elevated_task
+import psutil
+import pythoncom
+import pywintypes
+import win32api
+import win32com.client
+import win32con
+import win32event
+import win32process
+import winerror
+from win32com.shell import shell, shellcon
 
-RULE_INBOUND = "AirDrop Plus Public Inbound"
-RULE_OUTBOUND = "AirDrop Plus Public Outbound"
-
-
-def _run_netsh(arguments: list[str], check: bool = False):
-    creationflags = 0
-    startupinfo = None
-    if os.name == "nt":
-        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        startupinfo = subprocess.STARTUPINFO()
-        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startupinfo.wShowWindow = 0
-
-    completed = subprocess.run(
-        ["netsh", *arguments],
-        capture_output=True,
-        text=True,
-        creationflags=creationflags,
-        startupinfo=startupinfo,
-    )
-    if check and completed.returncode != 0:
-        detail = (completed.stderr or completed.stdout or "").strip()
-        if detail:
-            raise RuntimeError(detail)
-        raise RuntimeError(f"netsh failed with exit code {completed.returncode}")
-    return completed
+# In a virtualenv sys.executable is only a launcher; the firewall sees the real process.
+PROGRAM = psutil.Process().exe()
+# The only program that ever gets administrator rights. AirDrop's own files can be changed without them,
+# and a full path leaves no room for another netsh.
+NETSH = os.path.join(win32api.GetSystemDirectory(), "netsh.exe")
+# Unlike the names Windows gives, so a rule of this name lets phones in on every port and network.
+OWN_RULE = "AirDrop for phones"
+SECONDS_BETWEEN_QUESTIONS = 5
+# Values of the Windows Firewall API.
+ANY_IP, TCP = 2, 6
+INBOUND, BLOCK = 1, 0
 
 
-def configure_public_network_permission(program_path: str):
-    if os.name != "nt":
-        return
-
-    app_path = os.path.abspath(program_path or "")
-    if app_path == "" or not os.path.exists(app_path):
-        raise FileNotFoundError(f"Program not found: {app_path}")
-
-    _run_netsh(
-        ["advfirewall", "firewall", "delete", "rule", f"name={RULE_INBOUND}", f"program={app_path}"],
-        check=False,
-    )
-    _run_netsh(
-        ["advfirewall", "firewall", "delete", "rule", f"name={RULE_OUTBOUND}", f"program={app_path}"],
-        check=False,
-    )
-
-    _run_netsh(
-        [
-            "advfirewall",
-            "firewall",
-            "add",
-            "rule",
-            f"name={RULE_INBOUND}",
-            "dir=in",
-            "action=allow",
-            f"program={app_path}",
-            "profile=public",
-            "enable=yes",
-        ],
-        check=True,
-    )
-    _run_netsh(
-        [
-            "advfirewall",
-            "firewall",
-            "add",
-            "rule",
-            f"name={RULE_OUTBOUND}",
-            "dir=out",
-            "action=allow",
-            f"program={app_path}",
-            "profile=public",
-            "enable=yes",
-        ],
-        check=True,
-    )
+class Rule(NamedTuple):
+    name: str
+    program: str
+    action: int
 
 
-def ensure_public_network_permission(program_path: str):
-    if os.name != "nt":
-        return
+@contextmanager
+def _com() -> Iterator[None]:
+    """Every thread sets COM up for itself. Its objects have to be gone before this ends."""
+    pythoncom.CoInitialize()
+    try:
+        yield
+    finally:
+        pythoncom.CoUninitialize()
 
-    app_path = os.path.abspath(program_path or "")
-    if app_path == "" or not os.path.exists(app_path):
-        raise FileNotFoundError(f"Program not found: {app_path}")
 
-    if is_windows_admin():
-        configure_public_network_permission(app_path)
-        return
+@lru_cache(maxsize=1)
+def _ask_windows(port: int, _moment: int) -> bool:
+    with _com():
+        try:
+            allowed, _ = win32com.client.Dispatch("HNetCfg.FwMgr").IsPortAllowed(PROGRAM, ANY_IP, port, "", TCP)
+            return not allowed
+        except pythoncom.com_error:
+            # Without its firewall service Windows blocks nothing either.
+            logging.debug("Windows Firewall did not answer", exc_info=True)
+            return False
 
-    exit_code = run_elevated_task(TASK_CONFIGURE_FIREWALL, app_path)
-    if exit_code != 0:
+
+def is_blocked(port: int) -> bool:
+    """Whether a rule keeps phones out.
+
+    Windows adds such a rule when its own question is cancelled, and then never asks again.
+    The window wants to know several times a second, so the answer is kept for a few seconds.
+    """
+    return _ask_windows(port, int(time.monotonic() // SECONDS_BETWEEN_QUESTIONS))
+
+
+def _own_rules() -> list[Rule]:
+    """The rules about who reaches this program."""
+    program = os.path.normcase(PROGRAM)
+    return [
+        Rule(rule.Name, rule.ApplicationName, rule.Action)
+        for rule in win32com.client.Dispatch("HNetCfg.FwPolicy2").Rules
+        if rule.Enabled and rule.Direction == INBOUND and os.path.normcase(rule.ApplicationName or "") == program
+    ]
+
+
+def _missing_change(rules: list[Rule]) -> list[str]:
+    """What netsh has to do so that phones get in. Empty when they already do."""
+    blocks = [rule for rule in rules if rule.action == BLOCK]
+    if blocks:
+        # A block beats every permission. Windows' own question leaves two of the same name, for TCP and for UDP,
+        # and netsh changes every rule that fits.
+        return ["set", "rule", f"name={blocks[0].name}", "dir=in", f"program={blocks[0].program}",
+                "new", "action=allow", "profile=any"]
+    if any(rule.name == OWN_RULE for rule in rules):
+        return []
+    return ["add", "rule", f"name={OWN_RULE}", "dir=in", "action=allow", f"program={PROGRAM}", "profile=any"]
+
+
+def _run_as_administrator(program: str, *arguments: str) -> int:
+    """Windows asks the user first. Returns the exit code."""
+    try:
+        process = shell.ShellExecuteEx(
+            fMask=shellcon.SEE_MASK_NOCLOSEPROCESS,
+            lpVerb="runas",
+            lpFile=program,
+            lpParameters=subprocess.list2cmdline(arguments),
+            lpDirectory=os.path.dirname(program),
+            nShow=win32con.SW_HIDE,
+        )["hProcess"]
+    except pywintypes.error as error:
+        if error.winerror == winerror.ERROR_CANCELLED:
+            raise PermissionError("Windows needs your permission for this. Click Allow again, then Yes.") from error
+        raise
+    win32event.WaitForSingleObject(process, win32event.INFINITE)
+    return win32process.GetExitCodeProcess(process)
+
+
+def ensure_network_permission(port: int) -> None:
+    """Let phones in, on every network. Raises when Windows still keeps them out."""
+    with _com():
+        change = _missing_change(_own_rules())
+        done = not change or _run_as_administrator(NETSH, "advfirewall", "firewall", *change) == 0
+
+    _ask_windows.cache_clear()
+    if not done or is_blocked(port):
         raise PermissionError(
-            f"Failed to request public network access with administrator rights (exit code {exit_code})."
+            "Windows still blocks AirDrop. Open Windows Security, Firewall & network protection, "
+            "Allow an app through firewall, and tick AirDrop."
         )

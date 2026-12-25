@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://airdrop-for-windows.vercel.app/sitemap.xml

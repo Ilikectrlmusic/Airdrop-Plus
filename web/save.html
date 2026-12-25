@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="refresh" content="1; url=/dl/{{ id }}">
+  <title>{{ name }}</title>
+  <link rel="icon" href="/static/icon.svg">
+  <link rel="stylesheet" href="/web/css/base.css">
+  <link rel="stylesheet" href="/web/css/mobile.css">
+</head>
+<body>
+  <main class="save">
+    {% if preview %}<img src="/dl/{{ id }}/thumb?large=1" alt="">{% else %}<img src="/static/icon.svg" width="72" height="72" alt="">{% endif %}
+    <h1>{{ name }}</h1>
+    <p>Tap Download. It lands in the Files app, under Downloads.{% if media in ('image', 'video') %} To add it to Photos, open it there, tap Share, then Save {{ media|capitalize }}.{% endif %} Close this page to go back to AirDrop.</p>
+    <a class="btn primary" href="/dl/{{ id }}" download>Save</a>
+    <p class="muted">Nothing happens? Open this page in Safari with the Safari symbol, then tap Save.</p>
+  </main>
+</body>
+</html>

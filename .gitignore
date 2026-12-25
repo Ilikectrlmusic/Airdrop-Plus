@@ -3,7 +3,8 @@
 __pycache__/
 *.pyc
 
+/.venv/
+/config/config.local.ini
 /build/
 /dist/
-/installer/*
-!/installer/AirDropPlusInstaller.iss
+/config/airdrop.log*

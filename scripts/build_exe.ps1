@@ -6,9 +6,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$specPath = Join-Path $repoRoot "AirDropPlus.spec"
-$distDir = Join-Path $repoRoot "dist\AirDropPlus"
-$buildDir = Join-Path $repoRoot "build\AirDropPlus"
+$specPath = Join-Path $repoRoot "AirDrop.spec"
+$distDir = Join-Path $repoRoot "dist\AirDrop"
+$buildDir = Join-Path $repoRoot "build\AirDrop"
 
 if (-not (Test-Path $specPath)) {
     throw "PyInstaller spec not found: $specPath"
@@ -23,8 +23,20 @@ if ($CleanOutput) {
     }
 }
 
+# The virtual environment has the packages from requirements.txt. Another Python may not.
+$python = Join-Path $repoRoot ".venv\Scripts\python.exe"
+if (-not (Test-Path $python)) {
+    $python = "python"
+}
+
 Write-Host "Building executable from spec: $specPath"
-& python -m PyInstaller --noconfirm --clean $specPath
+Push-Location $repoRoot
+try {
+    & $python -m PyInstaller --noconfirm --clean $specPath
+}
+finally {
+    Pop-Location
+}
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller build failed."
 }

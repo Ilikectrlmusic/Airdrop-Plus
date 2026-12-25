@@ -11,7 +11,7 @@ from server import Server
 
 class TrayConfigTests(unittest.TestCase):
     def load_config(self, setting):
-        text = "[config]\nkey=test\nsave_path=\nport=53843\nbasic_notifier=0\ndevice_id=abc123\nlanguage=en\n"
+        text = "[config]\nkey=test\nsave_path=\nport=53843\nbasic_notifier=0\ndevice_id=abc123\n"
         if setting is not None:
             text += f"show_icon={setting}\n"
         text += "[info]\nversion=1.7\n"
@@ -31,34 +31,34 @@ class TrayConfigTests(unittest.TestCase):
 
     def test_gui_save_preserves_config_only_setting(self):
         cfg = self.load_config('0')
-        result = cfg._build_updated_config_content('[config]\nshow_icon = 0\nkey = old\n', {'key': 'new'})
+        result = cfg.with_updates('[config]\nshow_icon = 0\nkey = old\n', {'key': 'new'})
         self.assertIn('show_icon = 0', result)
         self.assertIn('key = new', result)
 
     def main_loop(self, visible):
-        tree = ast.parse(Path('AirDropPlus.py').read_text(encoding='utf-8-sig'))
+        tree = ast.parse(Path('AirDrop.py').read_text(encoding='utf-8-sig'))
         function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'run_main_loop')
-        scope = {'config': SimpleNamespace(show_icon=visible), 'create_icon': Mock(), 'stop_event': Mock()}
+        scope = {'config': SimpleNamespace(show_icon=visible), 'run_ui': Mock(), 'stop_event': Mock()}
         scope['stop_event'].wait.side_effect = [False, True]
-        exec(compile(ast.Module(body=[function], type_ignores=[]), 'AirDropPlus.py', 'exec'), scope)
+        exec(compile(ast.Module(body=[function], type_ignores=[]), 'AirDrop.py', 'exec'), scope)
         scope['run_main_loop']()
         return scope
 
     def test_visible_mode_runs_tray(self):
         scope = self.main_loop(True)
-        scope['create_icon'].assert_called_once_with()
+        scope['run_ui'].assert_called_once_with()
         scope['stop_event'].wait.assert_not_called()
 
     def test_hidden_mode_keeps_running_without_tray(self):
         scope = self.main_loop(False)
-        scope['create_icon'].assert_not_called()
+        scope['run_ui'].assert_not_called()
         self.assertEqual(scope['stop_event'].wait.call_count, 2)
 
 
 class ShortcutCompatibilityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cfg = SimpleNamespace(language='en', key='test', version='1.7', device_id='abc123', save_path='.')
+        cfg = SimpleNamespace(key='test', version='1.7', device_id='abc123', save_path='.')
         cls.server = Server(cfg, Mock())
         cls.server._submit_notify = Mock()
         cls.client = cls.server.app.test_client()
@@ -73,7 +73,7 @@ class ShortcutCompatibilityTests(unittest.TestCase):
                 self.assertEqual(self.request(version).status_code, 200)
 
     def test_newer_minimum_rejected(self):
-        for version in ['1.7.1', '1.8', '1.10', '2.0']:
+        for version in ['1.7.1', '1.8', '1.10', '2.0', '2.1', '2.2', '2.3', '2.4', '2.5', '2.6', '2.7', '2.8']:
             with self.subTest(version=version):
                 self.assertEqual(self.request(version).status_code, 400)
 

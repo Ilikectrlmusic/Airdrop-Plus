@@ -1,0 +1,107 @@
+/* Shared by the desktop window and the phone page.
+   Everything is ink on paper. The two airmail colours appear only while something
+   is moving: blue travels to the PC, red travels to the phone. */
+
+@font-face { font-family: 'Red Hat Display'; src: url('../fonts/red-hat-display.woff2') format('woff2'); font-weight: 300 900; font-display: block; }
+@font-face { font-family: 'Red Hat Text'; src: url('../fonts/red-hat-text.woff2') format('woff2'); font-weight: 300 700; font-display: block; }
+@font-face { font-family: 'Red Hat Mono'; src: url('../fonts/red-hat-mono.woff2') format('woff2'); font-weight: 300 700; font-display: block; }
+
+:root {
+  color-scheme: light dark;
+
+  --paper: #f3f5f7;
+  --sheet: #ffffff;
+  --well: #e8ecf0;
+  --rule: #d9dfe5;
+  --ink: #12161b;
+  --ink-2: #56606b;
+  --ink-3: #76818d;
+  --to-pc: #1d5fd1;
+  --to-phone: #d93526;
+  --shadow: 0 1px 2px rgb(18 22 27 / .06), 0 12px 32px -12px rgb(18 22 27 / .18);
+
+  --display: 'Red Hat Display', system-ui, sans-serif;
+  --text: 'Red Hat Text', system-ui, sans-serif;
+  --mono: 'Red Hat Mono', Consolas, ui-monospace, monospace;
+
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --glide: cubic-bezier(.3, 1.16, .32, 1);
+  --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #101317;
+    --sheet: #191e24;
+    --well: #232a32;
+    --rule: #2c343d;
+    --ink: #f1f4f7;
+    --ink-2: #a3adb8;
+    --ink-3: #848f9b;
+    --to-pc: #6ba3ff;
+    --to-phone: #ff6a5b;
+    --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 16px 40px -12px rgb(0 0 0 / .6);
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 15px/1.5 var(--text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3 { font-family: var(--display); font-weight: 600; line-height: 1.12; text-wrap: balance; }
+p { text-wrap: pretty; }
+ul, ol { list-style: none; padding: 0; }
+button, input, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; }
+img, canvas, svg { display: block; }
+
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+.icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.mono { font-family: var(--mono); font-weight: 500; }
+.muted { color: var(--ink-2); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 18px; border-radius: 20px;
+  font-weight: 600; white-space: nowrap; text-decoration: none;
+  background: var(--well); color: var(--ink);
+  transition: transform .5s var(--spring), background-color .2s;
+}
+.btn:hover { background: var(--rule); }
+.btn:active { transform: scale(.95); transition-duration: .08s; }
+.btn[disabled] { opacity: .45; pointer-events: none; }
+.btn.primary { background: var(--ink); color: var(--paper); }
+.btn.primary:hover { background: color-mix(in srgb, var(--ink) 86%, var(--paper)); }
+.btn.danger { background: var(--to-phone); color: var(--paper); }
+
+.link { font-weight: 600; text-decoration: underline; text-decoration-color: var(--rule); text-decoration-thickness: 2px; text-underline-offset: 4px; transition: text-decoration-color .2s; }
+.link:hover { text-decoration-color: currentColor; }
+
+/* Lines of copy rise into place one after another. */
+.rise > * { animation: rise .7s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+
+/* A row opens its own space, then slides in. */
+.row-in { animation: row-in .55s var(--glide) backwards; }
+@keyframes row-in { from { opacity: 0; transform: translateY(-14px) scale(.98); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* A preview that is a video. */
+.film { grid-template: 100% / 100%; }
+.film > img { grid-area: 1 / 1; }
+.film::after { content: ""; grid-area: 1 / 1; z-index: 1; width: 22px; height: 22px; border-radius: 50%; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M8.5 6.5v9l7-4.5z' fill='%2312161b'/%3E%3C/svg%3E"); box-shadow: 0 1px 4px rgb(0 0 0 / .4); }

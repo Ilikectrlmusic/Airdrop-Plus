@@ -1,0 +1,136 @@
+/* The phone is the bottom end of the thread. The PC sits above it, the puck is in
+   reach of a thumb, and anything the PC sent lists below. */
+
+body { overscroll-behavior-y: none; }
+main { min-height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; padding: 0 20px max(24px, env(safe-area-inset-bottom)); }
+.btn { min-height: 48px; border-radius: 24px; }
+
+.stage { position: relative; flex: 1 0 auto; display: grid; justify-items: center; grid-template-rows: auto auto minmax(var(--slack, 120px), 1fr) auto auto auto; /* tag, PC, thread, puck, hint, actions */ padding-top: calc(env(safe-area-inset-top) + 28px); transition: min-height .7s var(--glide); }
+.thread { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.stage > :not(.thread) { position: relative; }
+
+.pc { grid-row: 2; width: 104px; height: 68px; }
+.pc-screen { position: absolute; inset: 0; border: 2px solid var(--ink); border-radius: 9px; background: var(--sheet); display: grid; place-items: center; color: var(--to-pc); overflow: hidden; }
+.pc-screen .icon { width: 30px; height: 30px; stroke-width: 2.5; stroke-dasharray: 30; animation: draw .5s .05s var(--ease) backwards; }
+@keyframes draw { from { stroke-dashoffset: 30; } }
+.pc-tag { grid-row: 1; display: grid; justify-items: center; margin-bottom: 14px; line-height: 1.35; }
+.pc-tag strong { font: 600 19px/1.3 var(--display); max-width: 80vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-tag span { font-size: 14px; color: var(--ink-2); }
+
+.puck { grid-row: 4; width: 104px; height: 104px; border-radius: 52px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; translate: 0 var(--pull, 0); transition: translate .8s var(--spring), width .6s var(--glide), height .6s var(--glide); }
+.puck.held { transition: none; }
+.puck-face { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; background: var(--ink); color: var(--paper); transition: scale .6s var(--spring), background-color .3s; }
+.puck:active .puck-face { scale: .93; transition-duration: .1s; }
+.puck .icon { width: 34px; height: 34px; stroke-width: 2.25; animation: swap-in .5s var(--spring); }
+@keyframes swap-in { from { scale: .3; rotate: -45deg; opacity: 0; } }
+[data-send='sending'] .puck-face { background: var(--to-pc); }
+[data-send='failed'] .puck-face { background: var(--to-phone); }
+[data-link='offline'] .puck-face, [data-link='connecting'] .puck-face { background: var(--well); color: var(--ink-3); }
+
+.hint { grid-row: 5; min-height: 72px; padding: 16px 0 6px; text-align: center; max-width: 34ch; }
+.hint strong { display: block; text-wrap: balance; font: 600 19px/1.3 var(--display); font-variant-numeric: tabular-nums; }
+.hint span { font-size: 14px; color: var(--ink-2); }
+
+.actions { grid-row: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; padding: 10px 0 4px; }
+[data-link='offline'] .actions, [data-link='connecting'] .actions { opacity: .4; pointer-events: none; }
+#discard { display: none; grid-column: 1 / -1; }
+[data-send='failed'] .actions { opacity: 1; pointer-events: auto; }
+[data-send='failed'] #discard { display: block; }
+[data-send='failed'] :is(#write, #fetch) { display: none; }
+
+/* Out of reach of the PC: how to get back to it, in place of the buttons. */
+.away { display: none; grid-row: 6; width: 100%; padding: 2px 0 4px; }
+[data-link='offline'][data-send='idle'] .away { display: grid; gap: 14px; animation: rise .7s var(--ease); }
+[data-link='offline'][data-send='idle'] .actions { display: none; }
+[data-link='offline'][data-send='idle'] .stage { --slack: 64px; }
+[data-link='offline'][data-send='idle'] .puck { width: 60px; height: 60px; }
+[data-link='offline'][data-send='idle'] .puck .icon { width: 24px; height: 24px; }
+[data-link='offline'][data-send='idle'] .hint { min-height: 0; }
+.away li { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.away .btn { margin-top: 10px; }
+.away p { font-size: 13px; color: var(--ink-2); text-align: center; }
+[data-link='offline'] .pc-screen .icon { color: var(--ink-3); animation: seek 2.4s ease-in-out infinite; }
+@keyframes seek { from { stroke-dashoffset: 30; } 45%, 75% { stroke-dashoffset: 0; opacity: 1; } to { stroke-dashoffset: 0; opacity: 0; } }
+
+.inbox { padding-top: 24px; animation: rise .7s var(--ease); }
+.inbox h2 { font-size: 16px; padding-bottom: 6px; }
+.item { cursor: pointer; display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.face { width: 48px; height: 48px; border-radius: 12px; background: var(--well); color: var(--ink-2); display: grid; place-items: center; flex: none; overflow: hidden; }
+.face img { width: 100%; height: 100%; object-fit: cover; }
+.item-text { flex: 1; min-width: 0; }
+.item-text strong { font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.address strong { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.item-text span { font-size: 13px; color: var(--ink-2); }
+.item-actions { display: flex; gap: 8px; flex: none; }
+.item .btn { min-height: 44px; min-width: 76px; padding: 0 16px; }
+.item .btn.small { order: -1; min-width: 44px; padding: 0; }
+.ext { font: 600 12px/1 var(--mono); letter-spacing: -.02em; }
+.item .btn.done { background: transparent; color: var(--ink-2); }
+
+.error { color: var(--to-phone); font-size: 14px; }
+.error:empty { display: none; }
+
+/* Not paired yet: the thread hangs loose and the page asks for the code. */
+.pair { position: fixed; inset: 0; z-index: 2; background: var(--paper); display: grid; grid-template-columns: minmax(0, 420px); align-content: start; justify-content: center; gap: 14px; overflow-y: auto; padding: max(48px, 16dvh) 28px calc(32px + env(safe-area-inset-bottom)); } /* high enough to clear the keyboard */
+.pair h1 { font-size: 38px; letter-spacing: -.025em; }
+.pair p { color: var(--ink-2); }
+.pair form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 18px; }
+.pair label { font-weight: 600; font-size: 14px; }
+.pair-row { display: flex; gap: 10px; }
+.pair input { flex: 1; width: 0; min-width: 0; height: 52px; padding: 0 18px; font-size: 19px; letter-spacing: .06em; border: 2px solid transparent; border-radius: 16px; background: var(--sheet); }
+.pair input:focus, .composer textarea:focus { outline: none; border-color: var(--ink); }
+.pair .btn { min-height: 52px; border-radius: 26px; }
+.pair .error { color: var(--to-phone); }
+
+dialog { border: 0; padding: 0; color: inherit; max-width: none; max-height: none; }
+dialog::backdrop { background: rgb(10 13 17 / .45); animation: fade .25s; }
+@keyframes fade { from { opacity: 0; } }
+
+/* Hangs from the top: that is where the text is going, and the keyboard owns the bottom. */
+.composer { position: fixed; inset: 0 0 auto; margin: 0 auto; width: 100%; max-width: 560px; padding: calc(env(safe-area-inset-top) + 16px) 16px 16px; background: var(--sheet); border-radius: 0 0 28px 28px; animation: unroll .55s var(--glide); }
+@keyframes unroll { from { translate: 0 -100%; } }
+.composer.sent { translate: 0 -110%; transition: translate .4s cubic-bezier(.6, 0, .9, .4); }
+.composer textarea { width: 100%; padding: 14px 16px; font-size: 17px; line-height: 1.45; border: 2px solid transparent; border-radius: 18px; background: var(--paper); resize: none; }
+.composer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.composer .error { padding-top: 10px; }
+
+.save { min-height: 100%; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; }
+.save img { max-width: min(280px, 100%); max-height: 40dvh; border-radius: 16px; }
+.save h1 { font-size: 24px; overflow-wrap: anywhere; }
+.save .btn { min-height: 48px; min-width: 160px; display: grid; place-items: center; }
+
+.viewer { position: fixed; inset: 0; width: 100%; height: 100%; background: #000; color: #fff; }
+.viewer[open] { display: grid; grid-template-rows: 1fr auto; animation: fade .2s; }
+.viewer img, .viewer video { width: 100%; height: 100%; min-height: 0; object-fit: contain; animation: grow .5s var(--glide); }
+@keyframes grow { from { scale: .86; } }
+.viewer-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px calc(18px + env(safe-area-inset-bottom)); }
+.viewer-foot p { font-size: 14px; }
+.viewer .btn { background: #fff; color: #12161b; }
+.viewer-close { position: absolute; top: calc(env(safe-area-inset-top) + 10px); right: 12px; z-index: 1; width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; background: rgb(30 34 40 / .8); }
+
+/* Phone held sideways: every button stays above the fold. */
+@media (max-height: 440px) {
+  .stage { padding-top: 10px; grid-template-rows: auto auto minmax(28px, 1fr) auto auto auto; }
+  .pc-tag { margin-bottom: 8px; }
+  .pc { height: 52px; }
+  .puck { width: 72px; height: 72px; }
+  .hint { min-height: 60px; padding: 8px 0 4px; }
+}
+
+/* The steps for the iOS Shortcut come up from below, like the share sheet they lead to. */
+.setup { position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 560px; max-height: 94dvh; padding: 26px 20px calc(20px + env(safe-area-inset-bottom)); overflow-y: auto; background: var(--sheet); border-radius: 28px 28px 0 0; }
+.setup[open] { animation: come-up .6s var(--glide); }
+@keyframes come-up { from { translate: 0 100%; } }
+.setup h2 { outline: none; font-size: 26px; letter-spacing: -.015em; padding-bottom: 14px; }
+.setup li { display: grid; grid-template-columns: 24px minmax(0, 1fr); padding: 16px 0; border-top: 1px solid var(--rule); animation: rise .7s calc(var(--i) * 90ms) var(--ease) backwards; }
+.setup li > .mono { color: var(--ink-3); }
+.setup h3 { font: 600 16px/1.5 var(--text); }
+.setup p { font-size: 14px; color: var(--ink-2); }
+.setup .btn { transition: transform .5s var(--spring), background-color .35s, color .35s; }
+.setup li > div > .btn { width: 100%; margin-top: 12px; }
+.setup .btn.done { background: transparent; color: var(--ink-2); }
+.setup .btn.done .icon { stroke-width: 2.5; stroke-dasharray: 30; color: var(--to-pc); animation: draw .5s var(--ease); }
+.value { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; margin-top: 8px; padding: 6px 6px 6px 16px; border-radius: 18px; background: var(--paper); }
+.value span { display: grid; min-width: 0; font-size: 13px; color: var(--ink-2); }
+.value b { font-size: 18px; letter-spacing: .04em; color: var(--ink); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.value .btn { flex: none; min-width: 112px; }

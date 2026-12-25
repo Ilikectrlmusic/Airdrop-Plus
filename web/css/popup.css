@@ -1,0 +1,103 @@
+/* One card for every notification. A packet hops up from the taskbar, rolls to the left and
+   unrolls the card behind it, then lands as the small badge on what it brought. */
+
+html, body { background: transparent; overflow: hidden; user-select: none; cursor: default; }
+
+.card {
+  --ball: 60px; --face: 48px; --start: 18px; /* the packet inside the rolled-up card, and the padding before the face */
+  position: fixed; right: 16px; bottom: 16px; width: 364px; height: 84px;
+  display: flex; align-items: center; gap: 14px; padding: 0 16px 0 var(--start);
+  visibility: hidden; transform-origin: calc(100% - 30px) calc(100% - 30px);
+}
+.card.in, .card.out { visibility: visible; }
+
+.shape { position: absolute; right: 0; bottom: 0; width: 100%; height: 100%; border-radius: 28px; background: var(--sheet); box-shadow: 0 0 0 1px rgb(18 22 27 / .07), 0 5px 14px -4px rgb(18 22 27 / .3); }
+@media (prefers-color-scheme: dark) { .shape { box-shadow: 0 0 0 1px rgb(255 255 255 / .09), 0 5px 14px -4px rgb(0 0 0 / .7); } }
+
+/* ---- the picture, and the packet that brought it ---- */
+.face { position: relative; width: var(--face); height: var(--face); flex: none; }
+.pictures { position: absolute; inset: 0; transition: scale .5s var(--spring); }
+.pictures > * { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 13px; display: grid; place-items: center; background: var(--well); color: var(--ink-2); object-fit: cover; }
+.pictures .ext { font: 600 12px/1 var(--mono); letter-spacing: -.02em; }
+.pictures .app { border-radius: 0; background: none; }
+.pictures img { -webkit-user-drag: none; }
+/* Several files lie on each other like photos on a table. */
+.pictures > :nth-last-child(2) { rotate: -14deg; translate: -6px -1px; scale: .94; }
+.pictures > :nth-last-child(3) { rotate: 13deg; translate: 7px -3px; scale: .9; }
+.pictures > :not(:only-child) { box-shadow: 0 0 0 2px var(--sheet); }
+
+.packet { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--to-pc); color: var(--sheet); outline: 2px solid var(--sheet); transition: all .55s var(--spring); }
+.packet .icon { width: 58%; height: 58%; stroke-width: 3; }
+[data-kind='message'] .packet { right: 50%; bottom: 50%; width: 0; height: 0; outline-width: 0; }
+[data-kind='receiving'] .packet { right: 11px; bottom: 11px; width: 26px; height: 26px; overflow: hidden; }
+.in[data-kind='receiving'] .packet .icon { animation: fall 1.4s 1.1s infinite; }
+@keyframes fall { 0% { translate: 0 0; animation-timing-function: cubic-bezier(.5, 0, .9, .5); } 25% { translate: 0 140%; animation-timing-function: steps(1); } 26% { translate: 0 -140%; animation-timing-function: var(--ease); } 65%, 100% { translate: 0 0; } }
+
+.ring { position: absolute; inset: 0; rotate: -90deg; fill: none; stroke: var(--well); stroke-width: 4; transition: opacity .3s, scale .5s var(--ease); }
+.ring :last-child { stroke: var(--to-pc); stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--progress, 0)); transition: stroke-dashoffset .3s linear; }
+.card:not([data-kind='receiving']) .ring { opacity: 0; scale: 1.25; }
+
+/* ---- words and actions ---- */
+.main { flex: 1; min-width: 0; align-self: stretch; display: grid; align-content: center; text-align: left; outline-offset: -8px; border-radius: 20px; position: relative; }
+.main strong { font-weight: 600; font-size: 14.5px; line-height: 20px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
+.main span { font-size: 12.5px; line-height: 18px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-kind='text'] .main strong, [data-kind='files'] .main strong { -webkit-line-clamp: 2; }
+[data-kind='text'] .main strong { font-weight: 500; }
+/* The end of an address says whose it is, so a long one is cut at its start. */
+[data-kind='link'] .main strong { display: block; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; }
+[data-kind='message'] .main span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.main > * { animation: rise .5s calc(var(--wait, 0s) + var(--i) * 70ms) var(--ease) backwards; }
+
+.tools { position: relative; display: flex; align-items: center; gap: 4px; margin-left: -8px; }
+.tools:empty { display: none; }
+.tools > * { animation: grow .5s calc(var(--wait, 0s) + var(--i) * 70ms) var(--spring) backwards; }
+@keyframes grow { from { scale: .3; opacity: 0; } }
+.tool { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--ink-2); transition: background-color .2s, color .2s, scale .4s var(--spring); }
+.tool:hover { background: var(--well); color: var(--ink); }
+.tool:active { scale: .88; }
+.tools .btn { width: 70px; min-height: 36px; padding: 0; font-size: 14px; transition: scale .5s var(--spring), background-color .25s, color .25s; }
+.tools .btn:active { scale: .94; transform: none; }
+.tools .btn.done { background: var(--to-pc); color: var(--sheet); }
+.done .icon { stroke-width: 2.75; }
+.done path { stroke-dasharray: 24; animation: draw .4s .05s var(--ease) backwards; }
+@keyframes draw { from { stroke-dashoffset: 24; } }
+
+.close { position: absolute; left: -7px; top: -7px; width: 24px; height: 24px; border-radius: 12px; display: grid; place-items: center; background: var(--sheet); color: var(--ink-2); box-shadow: 0 0 0 1px rgb(18 22 27 / .1), 0 2px 6px rgb(18 22 27 / .25); opacity: 0; scale: .4; transition: opacity .15s, scale .4s var(--spring), color .2s; }
+.close .icon { width: 12px; height: 12px; stroke-width: 2.5; }
+.close:hover { color: var(--ink); }
+.card:hover .close, .close:focus-visible { opacity: 1; scale: 1; }
+.card.in:hover .pictures { scale: 1.06; }
+
+/* ---- arriving ---- */
+.in { animation: hop .5s var(--spring) backwards; }
+@keyframes hop { from { translate: 0 104px; scale: .6; } }
+.in .shape { animation: unroll .6s .24s var(--glide) backwards; }
+@keyframes unroll { from { width: var(--ball); height: var(--ball); border-radius: 30px; } }
+.in .face { animation: roll .6s .24s var(--glide) backwards; }
+@keyframes roll { from { translate: calc(364px - var(--ball) + 6px - var(--start)) 12px; rotate: 360deg; } }
+.in .packet { animation: land .5s .56s var(--spring) backwards; }
+@keyframes land { from { right: 0; bottom: 0; width: var(--face); height: var(--face); outline-width: 0; } }
+.in .pictures > * { animation: develop .5s var(--wait) var(--ease) backwards; }
+@keyframes develop { from { opacity: 0; scale: .6; } }
+.in .ring { animation: appear .3s .6s backwards; }
+@keyframes appear { from { opacity: 0; } }
+
+/* ---- leaving: the same way back ---- */
+.out { pointer-events: none; animation: drop .28s .3s cubic-bezier(.5, 0, .9, .5) forwards; }
+@keyframes drop { to { translate: 0 104px; scale: .6; } }
+@media (prefers-reduced-motion: no-preference) {
+  .out .main, .out .tools, .out .close { opacity: 0; transition: opacity .12s; }
+  .out .pictures, .out .ring { opacity: 0; scale: .6; transition: opacity .12s, scale .2s; }
+  .out .shape { animation: rollup .34s .04s cubic-bezier(.5, 0, .2, 1) forwards; }
+  .out .face { animation: rollback .34s .04s cubic-bezier(.5, 0, .2, 1) forwards; }
+  .out .packet { animation: takeoff .2s var(--ease) forwards; }
+}
+@keyframes rollup { to { width: var(--ball); height: var(--ball); border-radius: 30px; } }
+@keyframes rollback { to { translate: calc(364px - var(--ball) + 6px - var(--start)) 12px; rotate: 360deg; } }
+@keyframes takeoff { to { right: 0; bottom: 0; width: var(--face); height: var(--face); outline-width: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .in { animation: appear .2s !important; }
+  .out { animation: vanish .2s forwards !important; }
+  @keyframes vanish { to { opacity: 0; } }
+}

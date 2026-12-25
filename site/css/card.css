@@ -1,0 +1,52 @@
+/* The notification of the app, as it lands on the PC. A packet hops up, rolls to the left and unrolls
+   the card behind it, then stays as the small badge on what it brought. */
+
+.corner { left: 0; top: 0; width: 0; height: 0; z-index: 3; }
+.card {
+  --wide: min(364px, 100vw - 28px); --ball: 60px; --face: 48px; --start: 18px;
+  position: absolute; right: 0; bottom: 0; width: var(--wide); height: 84px;
+  display: flex; align-items: center; gap: 14px; padding: 0 16px 0 var(--start);
+  visibility: hidden; transform-origin: calc(100% - 30px) calc(100% - 30px); font-size: 15px;
+}
+.card.in, .card.out { visibility: visible; }
+.card.in { pointer-events: auto; }
+.shape { position: absolute; right: 0; bottom: 0; width: 100%; height: 100%; border-radius: 28px; background: var(--sheet); box-shadow: 0 0 0 1px rgb(18 22 27 / .07), 0 22px 44px -16px rgb(18 22 27 / .42); }
+@media (prefers-color-scheme: dark) { .shape { box-shadow: 0 0 0 1px rgb(255 255 255 / .1), 0 22px 44px -16px #000; } }
+
+.face { position: relative; width: var(--face); height: var(--face); flex: none; }
+.picture > * { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 13px; display: grid; place-items: center; background: var(--well); color: var(--ink-2); object-fit: cover; }
+.picture .icon { width: 20px; height: 20px; stroke-width: 1.75; inset: 0; margin: auto; }
+.packet { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--to-pc); color: var(--sheet); outline: 2px solid var(--sheet); }
+.packet .icon { width: 58%; height: 58%; stroke-width: 3; }
+
+.told { flex: 1; min-width: 0; position: relative; display: grid; }
+.told strong { font-weight: 600; font-size: 14.5px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.told span { font-size: 12.5px; line-height: 18px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tools { position: relative; display: flex; align-items: center; gap: 4px; margin-left: -8px; }
+.tool { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--ink-2); transition: background-color .2s, color .2s, scale .4s var(--spring); }
+.tool .icon { stroke-width: 1.75; }
+.tool:hover { background: var(--well); color: var(--ink); }
+.copy { width: 70px; height: 36px; border-radius: 18px; display: grid; place-items: center; background: var(--ink); color: var(--paper); font-weight: 600; font-size: 14px; transition: scale .5s var(--spring), background-color .25s, color .25s; }
+.copy:active, .copy.pressed { scale: .9; }
+.copy.done { background: var(--to-pc); color: var(--sheet); }
+.copy .icon { stroke-width: 2.75; }
+.copy path { stroke-dasharray: 24; animation: draw .4s .05s var(--ease) backwards; }
+@keyframes draw { from { stroke-dashoffset: 24; } }
+
+.in { animation: hop .5s var(--spring) backwards; }
+@keyframes hop { from { translate: 0 104px; scale: .6; } }
+.in .shape { animation: unroll .6s .24s var(--glide) backwards; }
+@keyframes unroll { from { width: var(--ball); height: var(--ball); border-radius: 30px; } }
+.in .face { animation: roll .6s .24s var(--glide) backwards; }
+@keyframes roll { from { translate: calc(var(--wide) - var(--ball) + 6px - var(--start)) 12px; rotate: 360deg; } }
+.in .packet { animation: land .5s .56s var(--spring) backwards; }
+@keyframes land { from { right: 0; bottom: 0; width: var(--face); height: var(--face); outline-width: 0; } }
+.in .picture > * { animation: develop .5s .5s var(--ease) backwards; }
+@keyframes develop { from { opacity: 0; scale: .6; } }
+.in .told > *, .in .tools > * { animation: rise .5s calc(.5s + var(--i) * 70ms) var(--ease) backwards; }
+@keyframes rise { from { opacity: 0; translate: 0 12px; } }
+.out { pointer-events: none; animation: drop .3s cubic-bezier(.5, 0, .9, .5) forwards; }
+@keyframes drop { to { translate: 0 60px; scale: .7; opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .card.out { visibility: hidden; } }
+
+.cursor { position: absolute; left: 0; top: 0; width: 26px; height: 26px; fill: #12161b; stroke: #fff; stroke-width: 1.5; opacity: 0; pointer-events: none; }

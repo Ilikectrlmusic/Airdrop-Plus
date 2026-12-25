@@ -1,11 +1,18 @@
+import ctypes
 import os
-import re
 import socket
+import subprocess
 import time
 import ipaddress
+import winreg
 
 import psutil
 import imghdr
+import win32api
+import win32event
+import winerror
+
+_instance_locks = []
 
 
 def avoid_duplicate_filename(save_path, filename):
@@ -16,21 +23,41 @@ def avoid_duplicate_filename(save_path, filename):
         counter += 1
     return filename
 
-def is_program_running():
-    program_name = "AirDropPlus.exe"
-    count: int = 0
-    for process in psutil.process_iter((['name'])):
-        if process.info['name'] == program_name:
-            count += 1
-            if count >= 2:  # 自身也占用一个
-                return True
-    return False
+
+def show_in_folder(path: str) -> None:
+    """Open the folder in Explorer with the file selected."""
+    # One string, because the quotes belong around the path alone. Without them a comma in the name ends it.
+    subprocess.Popen(f'explorer /select,"{os.path.normpath(path)}"')
+
+
+def is_first_copy(name: str = 'AirDrop-running') -> bool:
+    """Take the app's lock. Of two copies started at the same moment, Windows gives it to exactly one."""
+    lock = win32event.CreateMutex(None, False, name)
+    if win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS:
+        return False
+    # Kept open until the process ends.
+    _instance_locks.append(lock)
+    return True
+
 
 def is_image_file(file_path):
     image_type = imghdr.what(file_path)
     if image_type is not None:
         return True
     else:
+        return False
+
+
+def is_screen_reader_on() -> bool:
+    found = ctypes.c_int()
+    ctypes.windll.user32.SystemParametersInfoW(0x0046, 0, ctypes.byref(found), 0)  # SPI_GETSCREENREADER
+    if found.value:
+        return True
+    # Windows' own Narrator does not set that flag, but leaves a note of its own.
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Narrator\NoRoam') as narrator:
+            return bool(winreg.QueryValueEx(narrator, 'RunningState')[0])
+    except OSError:
         return False
 
 
@@ -43,7 +70,7 @@ def _is_valid_ipv4(ip: str) -> bool:
 
 
 def _get_preferred_route_ipv4() -> str | None:
-    for probe in ("8.8.8.8", "1.1.1.1", "223.5.5.5"):
+    for probe in ("8.8.8.8", "1.1.1.1"):
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
                 s.connect((probe, 80))
@@ -109,7 +136,7 @@ def get_network_signature() -> tuple[str, ...]:
     return tuple([primary, *extras])
 
 
-def wait_for_parent_restart_exit(env_key: str = 'AIRDROPPLUS_RESTART_PARENT_PID', timeout_seconds: float = 12.0):
+def wait_for_parent_restart_exit(env_key: str = 'AIRDROP_RESTART_PARENT_PID', timeout_seconds: float = 12.0):
     raw_pid = os.environ.pop(env_key, '').strip()
     if not raw_pid.isdigit():
         return

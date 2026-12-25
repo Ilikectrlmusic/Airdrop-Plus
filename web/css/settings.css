@@ -1,0 +1,150 @@
+/* The settings fill the screen of the PC on the stage. Each tile has a picture of what it does. */
+
+.settings { position: fixed; inset: 56px 14px 14px; width: auto; height: auto; padding: 16px 24px 24px; border: 2px solid var(--ink); border-radius: 26px; overflow-y: auto; scrollbar-gutter: stable both-edges; }
+#settings-title { outline: none; }
+.settings[open] { display: flex; flex-direction: column; gap: 14px; }
+.settings-head { display: flex; align-items: center; gap: 16px; }
+.settings-head .tool { margin: 0 -8px 0 -10px; }
+.settings-head h2 { flex: 1; font-size: 30px; letter-spacing: -.02em; }
+.settings-head > :not(h2) { font-size: 14px; }
+
+.tiles { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(164px, 1fr); gap: 12px; }
+.tile { position: relative; min-width: 0; border-radius: 22px; background: var(--paper); overflow: hidden; animation: tile-in .75s calc(.34s + var(--i) * 50ms) var(--glide) backwards; }
+@keyframes tile-in { from { opacity: 0; translate: 0 46px; scale: .9; } }
+.tile h3, .tile .field > span, button.tile { font: 600 15px/1.3 var(--text); }
+.tile .btn { min-height: 34px; padding: 0 14px; font-size: 14px; }
+.inside { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 14px 20px 20px; }
+.theme { grid-area: 1 / 1 / span 2 / span 2; }
+.key, .folder-tile { grid-column: 3 / span 2; }
+
+/* ---- a question slides over its tile ---- */
+.asking { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 16px 20px 18px; background: var(--ink); color: var(--paper); font-size: 14px; line-height: 1.4; overflow-y: auto; animation: asking .55s var(--ease); }
+@keyframes asking { from { translate: 0 100%; } }
+.asking div { display: flex; flex-wrap: wrap; gap: 8px; }
+.asking .btn { background: color-mix(in srgb, var(--paper) 16%, transparent); color: var(--paper); }
+.asking .btn.primary { background: var(--paper); color: var(--ink); }
+.asking :focus-visible { outline-color: var(--paper); }
+
+/* ---- appearance: a wheel turns the sun down and the moon up ---- */
+.theme h3 { position: absolute; left: 20px; top: 18px; }
+.sky { position: absolute; inset: 0 0 84px; overflow: hidden; border-bottom: 2px solid var(--ink); }
+.wheel { position: absolute; left: 50%; bottom: -40px; width: 0; height: 0; transition: rotate 1.3s var(--spring); }
+.sun, .moon { position: absolute; width: 104px; height: 104px; margin: -52px; border-radius: 50%; }
+.sun { top: -180px; background: var(--to-phone); }
+.sun svg { position: absolute; inset: -28px; stroke: var(--to-phone); stroke-width: 5; stroke-linecap: round; animation: spin 40s linear infinite; }
+.moon { top: 180px; background: radial-gradient(circle at 34% 62%, var(--rule) 0 11px, transparent 11.5px), radial-gradient(circle at 66% 70%, var(--rule) 0 7px, transparent 7.5px), radial-gradient(circle at 60% 32%, var(--rule) 0 15px, transparent 15.5px), var(--ink); }
+@keyframes spin { to { rotate: 1turn; } }
+.star { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: var(--ink); scale: 0; transition: scale .5s var(--spring); }
+@media (prefers-color-scheme: dark) {
+  .wheel { rotate: 180deg; }
+  .star { scale: 1; animation: twinkle 3.4s calc(var(--s) * -1s) ease-in-out infinite; transition-delay: calc(.35s + var(--s) * .12s); }
+}
+@keyframes twinkle { 50% { opacity: .25; } }
+.star:nth-child(1) { left: 9%; top: 34%; --s: 0; } .star:nth-child(2) { left: 17%; top: 58%; --s: 1.3; } .star:nth-child(3) { left: 24%; top: 26%; --s: 2.2; width: 6px; height: 6px; }
+.star:nth-child(4) { left: 31%; top: 46%; --s: .6; } .star:nth-child(5) { left: 36%; top: 12%; --s: 2.8; } .star:nth-child(6) { left: 47%; top: 9%; --s: 1.7; }
+.star:nth-child(7) { left: 60%; top: 14%; --s: .3; width: 6px; height: 6px; } .star:nth-child(8) { left: 67%; top: 40%; --s: 2.5; } .star:nth-child(9) { left: 74%; top: 20%; --s: 1; }
+.star:nth-child(10) { left: 81%; top: 50%; --s: 3.1; } .star:nth-child(11) { left: 88%; top: 29%; --s: .8; width: 6px; height: 6px; } .star:nth-child(12) { left: 94%; top: 12%; --s: 2; }
+.star:nth-child(13) { left: 5%; top: 68%; --s: 1.5; } .star:nth-child(14) { left: 92%; top: 64%; --s: 2.4; }
+.land { position: absolute; left: 50%; bottom: 0; display: flex; align-items: flex-end; translate: -50% 0; }
+.land svg { width: 110px; height: 44px; margin: 0 5px 16px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; overflow: visible; }
+.little-pc { position: relative; width: 96px; height: 62px; margin-bottom: 14px; border: 2px solid var(--ink); border-radius: 8px; background: var(--sheet); }
+.little-pc::after { content: ''; position: absolute; left: 50%; bottom: -16px; width: 2px; height: 14px; background: var(--ink); }
+.little-phone { width: 34px; height: 64px; border: 2px solid var(--ink); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--sheet); }
+
+.choice { position: absolute; left: 20px; right: 20px; bottom: 20px; display: grid; grid-template-columns: repeat(3, 1fr); height: 44px; padding: 4px; border-radius: 22px; background: var(--well); }
+.choice label { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 18px; font-weight: 600; font-size: 14px; color: var(--ink-2); cursor: pointer; transition: color .25s; }
+.choice label:hover, .choice label:has(:checked) { color: var(--ink); }
+.choice label .icon { width: 17px; height: 17px; transition: rotate .7s var(--spring); }
+.choice label:hover .icon { rotate: 24deg; }
+.choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choice label:has(:focus-visible) { outline: 2px solid var(--ink); }
+.pill { position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / 3); border-radius: 18px; background: var(--sheet); box-shadow: var(--shadow); transition: translate .6s var(--spring); }
+.choice:has(label:nth-of-type(2) :checked) .pill { translate: 100% 0; }
+.choice:has(label:nth-of-type(3) :checked) .pill { translate: 200% 0; }
+
+/* ---- the key: flaps like on the board at a station ---- */
+.tile-head { display: flex; align-items: center; margin-right: -10px; }
+.tile-head h3 { flex: 1; }
+.tile-head [aria-pressed='true'] { color: var(--ink); background: var(--well); }
+.flaps { display: flex; gap: 5px; }
+.flaps span { position: relative; flex: 0 1 46px; min-width: 0; height: 62px; display: grid; place-items: center; border-radius: 10px; background: var(--ink); color: var(--paper); font-size: 27px; overflow: hidden; }
+.flaps span::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: var(--paper); opacity: .55; }
+.flaps span:only-child { flex: 1; font-size: 18px; padding: 0 14px; white-space: nowrap; }
+
+/* ---- the folder opens and two letters drop in ---- */
+.folder-tile { display: flex; align-items: flex-end; padding: 20px; }
+.folder-tile .field { position: relative; gap: 10px; }
+.folder-tile .folder { background: var(--sheet); }
+.folder-art { position: absolute; right: 26px; top: 22px; width: 76px; height: 54px; perspective: 260px; }
+.folder-art i { position: absolute; }
+.back, .front { inset: 0; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); }
+.folder-art .back { border-top-left-radius: 0; }
+.back::before { content: ''; position: absolute; left: -2px; top: -10px; width: 32px; height: 10px; border: 2px solid var(--ink); border-bottom: 0; border-radius: 7px 7px 0 0; background: var(--paper); }
+.folder-art .front { inset: 12px 0 0; transform-origin: 50% 100%; transition: transform .6s var(--spring); }
+.letter { left: 17px; top: 6px; width: 42px; height: 28px; border: 2px solid var(--to-pc); border-radius: 4px; background: linear-gradient(to bottom right, transparent 47%, var(--to-pc) 47% 53%, transparent 53%) 0 0 / 50% 60% no-repeat, linear-gradient(to bottom left, transparent 47%, var(--to-pc) 47% 53%, transparent 53%) 100% 0 / 50% 60% no-repeat, var(--sheet); }
+.folder-tile:is(:hover, :focus-within) .front { transform: rotateX(-34deg); }
+.folder-tile:is(:hover, :focus-within) .letter { animation: drop .8s var(--ease) backwards; }
+.folder-tile:is(:hover, :focus-within) .letter + .letter { animation-delay: .16s; rotate: -7deg; }
+@keyframes drop { from { opacity: 0; translate: -30px -64px; rotate: -50deg; } }
+
+/* ---- switches: the small screen shows what the switch does ---- */
+button.tile { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding: 18px 20px; text-align: left; }
+button.tile:focus-visible { outline-offset: -4px; }
+.tile .switch { position: absolute; right: 18px; top: 18px; }
+.screen { position: absolute; left: 20px; top: 20px; width: 74px; height: 50px; border: 2px solid var(--ink); border-radius: 8px; background: var(--sheet); display: grid; place-items: center; transition: rotate .6s var(--spring), scale .6s var(--spring); }
+button.tile:hover .screen { scale: 1.07; rotate: -3deg; }
+.screen::after { content: ''; position: absolute; left: 50%; bottom: -10px; width: 24px; height: 10px; translate: -50% 0; border-bottom: 2px solid var(--ink); background: linear-gradient(var(--ink), var(--ink)) center / 2px 100% no-repeat; }
+.glow { position: absolute; inset: 0; border-radius: 5px; background: var(--ink); clip-path: circle(0); transition: clip-path .55s var(--ease); }
+.screen .icon { position: relative; width: 24px; height: 24px; color: var(--paper); stroke-width: 2; opacity: 0; translate: -26px 0; transition: translate .6s .12s var(--spring), opacity .2s; }
+[aria-checked='true'] .glow { clip-path: circle(75%); }
+[aria-checked='true'] .screen .icon { opacity: 1; translate: 0 0; }
+.note { position: absolute; right: 5px; bottom: 5px; width: 36px; height: 14px; border-radius: 5px; background: var(--ink); opacity: 0; translate: 0 26px; transition: translate .6s var(--spring), opacity .2s; }
+.note::before { content: ''; position: absolute; left: 3px; top: 3px; width: 8px; height: 8px; border-radius: 3px; background: var(--paper); }
+.note::after { content: ''; position: absolute; left: 14px; right: 5px; top: 6px; height: 2px; background: var(--paper); }
+[aria-checked='true'] .note { opacity: 1; translate: 0 0; }
+.screen:has(.note) { overflow: visible; }
+
+/* ---- network ---- */
+.network .inside { justify-content: space-evenly; padding: 10px 18px; }
+.network .pair-row { min-height: 36px; font-size: 14px; }
+.network .pair-row .mono { font-size: 15px; letter-spacing: .02em; }
+.network .end:has(input, .btn) { margin-right: 0; }
+.network .tool { width: 32px; height: 32px; }
+.network input { width: 74px; height: 34px; padding: 0 10px; border: 2px solid transparent; border-radius: 10px; background: var(--sheet); font-weight: 500; text-align: right; transition: border-color .2s; }
+.network input:hover { border-color: var(--rule); }
+.network input:focus { outline: none; border-color: var(--ink); }
+
+/* ---- shortcut: the share menu slides up with this PC in it ---- */
+.share { position: absolute; left: 20px; top: 18px; width: 44px; height: 74px; border: 2px solid var(--ink); border-radius: 10px; background: var(--sheet); overflow: hidden; transition: rotate .6s var(--spring), scale .6s var(--spring); }
+.menu { position: absolute; left: 4px; right: 4px; bottom: 4px; display: grid; gap: 4px; }
+.menu i { height: 6px; border-radius: 3px; background: var(--rule); }
+.menu .mine { display: grid; place-items: center; height: 24px; border-radius: 7px; background: var(--ink); color: var(--paper); }
+.mine .icon { width: 14px; height: 14px; stroke-width: 2.4; }
+button.tile:hover .share { scale: 1.07; rotate: 4deg; }
+button.tile:is(:hover, :focus-visible) .menu { animation: menu .7s var(--glide); }
+@keyframes menu { from { translate: 0 110%; } }
+.go { position: absolute; right: 18px; top: 18px; color: var(--ink-3); transition: translate .5s var(--spring), color .2s; }
+button.tile:hover .go { color: var(--ink); translate: 3px -3px; }
+
+@media (max-width: 900px) {
+  .network { grid-column: span 2; }
+  .shortcut { grid-column: 1 / -1; }
+}
+
+/* ---- diving into the PC, and coming up again ---- */
+html:active-view-transition-type(dive) {
+  .pc-screen, .settings { view-transition-name: screen; }
+  &:has(.settings[open]) .pc-screen { view-transition-name: none; }
+  &::view-transition-group(screen) { animation-duration: .7s; animation-timing-function: cubic-bezier(.6, 0, .1, 1); }
+  /* The PC's own screen only shows while it is small, or its border would be blown up. */
+  &::view-transition-old(screen), &::view-transition-new(screen) { width: 100%; height: 100%; object-fit: fill; animation-duration: .2s; animation-delay: .5s; }
+  &:has(.settings[open])::view-transition-old(screen) { animation-delay: 0s; }
+  &:has(.settings[open])::view-transition-new(screen) { animation: none; }
+  &::view-transition-old(root), &::view-transition-new(root) { animation-duration: .6s; }
+}
+/* The new theme spreads from the button like ink in water. */
+html:active-view-transition-type(theme) {
+  &::view-transition-old(root) { animation: none; }
+  &::view-transition-new(root) { animation: spread .85s cubic-bezier(.55, 0, .25, 1); mix-blend-mode: normal; }
+}
+@keyframes spread { from { clip-path: circle(0 at var(--x) var(--y)); } to { clip-path: circle(115vmax at var(--x) var(--y)); } }

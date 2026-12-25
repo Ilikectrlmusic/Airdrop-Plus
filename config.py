@@ -1,25 +1,73 @@
 import configparser
-import locale
 import os
 import re
 import secrets
 import string
-import tempfile
+import sys
+import threading
+import winreg
 
-from win_elevate import TASK_WRITE_CONFIG, run_elevated_task
+# Shipped in config.ini and in the public Shortcut, so it protects nothing.
+DEFAULT_KEY = '123456'
+# No 0/o, 1/l/i: people retype this on a phone.
+KEY_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
+KEY_LENGTH = 8
+# 'system' follows Windows.
+THEMES = ('system', 'light', 'dark')
+# Where Windows notes the folder of AirDrop Plus, the app this one grew from.
+OLD_APP = (winreg.HKEY_LOCAL_MACHINE,
+           r'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{9D2C8B7E-6F5B-4F80-B5ED-790A4D56FBA9}_is1')
 
 
-def write_config_content_from_file(source_path: str, destination_path: str):
-    with open(source_path, 'rb') as source_file:
-        content_bytes = source_file.read()
-    with open(destination_path, 'wb') as destination_file:
-        destination_file.write(content_bytes)
+def old_settings() -> dict[str, str]:
+    """What to take over from AirDrop Plus on this PC, so a phone that was set up with it stays connected."""
+    old = configparser.ConfigParser(interpolation=None)
+    try:
+        with winreg.OpenKey(*OLD_APP) as entry:
+            folder = winreg.QueryValueEx(entry, 'InstallLocation')[0]
+        old.read([os.path.join(folder, inner, 'config', 'config.ini') for inner in ('', '_internal')], encoding='utf-8')
+        found = {name: value.strip() for name, value in old['config'].items() if '\n' not in value}
+    except (OSError, KeyError, UnicodeDecodeError, configparser.Error):
+        return {}
+    port, key = found.get('port', ''), found.get('key', '')
+    has_own_key = key not in ('', DEFAULT_KEY)  # everybody knows the other one, so that phone has to pair again
+    good = {
+        'key': has_own_key,
+        'device_id': has_own_key and Config.is_valid_device_id(found.get('device_id', '').lower()),
+        'port': port.isdecimal() and 0 < int(port) < 65536,
+        'save_path': os.path.isdir(found.get('save_path', '')),
+        'auto_start': found.get('auto_start') in ('0', '1'),
+        'startup_notify': found.get('startup_notify') in ('0', '1'),
+    }
+    return {name: found[name] for name, is_good in good.items() if is_good}
+
+
+def own_copy(shipped_path: str) -> str:
+    """Path of this PC's settings, made from the shipped ones at the first start.
+
+    The installed app keeps them outside its own folder, so an update never resets the key or the device code.
+    """
+    installed = getattr(sys, 'frozen', False)
+    if installed:
+        path = os.path.join(os.environ['APPDATA'], 'AirDrop', 'config.ini')
+    else:
+        path = os.path.join(os.path.dirname(shipped_path), 'config.local.ini')
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(shipped_path, encoding='utf-8') as shipped, open(path, 'w', encoding='utf-8') as own:
+            own.write(Config.with_updates(shipped.read(), old_settings() if installed else {}))
+    return path
 
 
 class Config:
-    def __init__(self, config_path):
-        self.config = configparser.ConfigParser()
+    def __init__(self, config_path, shipped_path=None):
+        self._write_lock = threading.Lock()
+        self.config = configparser.ConfigParser(interpolation=None)
         self.config.read(config_path, encoding='utf-8')
+        shipped = configparser.ConfigParser(interpolation=None)
+        shipped.read(shipped_path or config_path, encoding='utf-8')
+        # The PC's own copy still names the version it was made with.
+        self.version = shipped.get('info', 'version')
 
         self.config_path = config_path
         self.key = self.config.get('config', 'key')
@@ -32,78 +80,48 @@ class Config:
         self.startup_notify = self.config.get('config', 'startup_notify', fallback='1').strip() != '0'
         self.show_icon = self.config.get('config', 'show_icon', fallback='1').strip() != '0'
 
-        self.version = self.config.get('info', 'version')
-        self.device_id = self._load_or_create_device_id()
         self.auto_start = self.config.get('config', 'auto_start', fallback='1').strip() != '0'
-        self.language = self._load_or_init_language()
-        self.is_first_run = self._first_run
+        theme = self.config.get('config', 'theme', fallback='').strip().lower()
+        self.theme = theme if theme in THEMES else THEMES[0]
+        self.phone_name = self.config.get('config', 'phone_name', fallback='').strip()
+        self.device_id = self.config.get('config', 'device_id', fallback='').strip().lower()
+        self.is_first_run = not self.is_valid_device_id(self.device_id)
+        if self.is_first_run:
+            self._make_identity()
+
+    def _make_identity(self) -> None:
+        """This PC's own device code and key, saved together: with only the first, the public key would stay."""
+        self.device_id = self._new_device_id()
+        if self.key == DEFAULT_KEY:
+            self.key = self.new_key()
+        try:
+            self._persist_config_updates({'device_id': self.device_id, 'key': self.key})
+        except PermissionError:
+            # If config.ini is read-only, keep running with them in memory.
+            pass
 
     @staticmethod
-    def _is_valid_device_id(value: str) -> bool:
+    def new_key() -> str:
+        return ''.join(secrets.choice(KEY_ALPHABET) for _ in range(KEY_LENGTH))
+
+    def remember_phone(self, name: str):
+        if name == self.phone_name:
+            return
+        self.phone_name = name
+        try:
+            self._persist_config_key('phone_name', name)
+        except PermissionError:
+            # Read-only install folder: the pairing screen shows again after a restart.
+            pass
+
+    @staticmethod
+    def is_valid_device_id(value: str) -> bool:
         return bool(re.fullmatch(r'[a-z0-9]{6}', value))
 
     @staticmethod
     def _new_device_id() -> str:
         alphabet = string.ascii_lowercase + string.digits
         return ''.join(secrets.choice(alphabet) for _ in range(6))
-
-    def _load_or_create_device_id(self) -> str:
-        raw = self.config.get('config', 'device_id', fallback='').strip().lower()
-        if self._is_valid_device_id(raw):
-            self._first_run = False
-            return raw
-        self._first_run = True
-        device_id = self._new_device_id()
-        try:
-            self._persist_config_key('device_id', device_id)
-        except PermissionError:
-            # If config.ini is read-only, keep running with the generated ID in memory.
-            pass
-        return device_id
-
-    @staticmethod
-    def _normalize_language(value: str) -> str:
-        raw = (value or '').strip().lower()
-        if raw.startswith('en'):
-            return 'en'
-        if raw.startswith('zh'):
-            return 'zh'
-        return ''
-
-    @staticmethod
-    def _detect_default_language() -> str:
-        candidates: list[str] = []
-        default_locale = locale.getdefaultlocale()
-        if isinstance(default_locale, tuple):
-            if default_locale[0]:
-                candidates.append(default_locale[0])
-        current_locale = locale.getlocale()
-        if isinstance(current_locale, tuple):
-            if current_locale[0]:
-                candidates.append(current_locale[0])
-        for env_name in ('LANG', 'LC_ALL', 'LANGUAGE'):
-            env_val = os.environ.get(env_name, '')
-            if env_val:
-                candidates.append(env_val)
-
-        for candidate in candidates:
-            normalized = candidate.replace('-', '_').lower()
-            if normalized.startswith('en'):
-                return 'en'
-            if normalized.startswith('zh'):
-                return 'zh'
-        return 'zh'
-
-    def _load_or_init_language(self) -> str:
-        raw = self.config.get('config', 'language', fallback='')
-        normalized = self._normalize_language(raw)
-        if normalized == '':
-            normalized = self._detect_default_language()
-            try:
-                self._persist_config_key('language', normalized)
-            except PermissionError:
-                pass
-        return normalized
 
     def set_auto_start(self, enabled: bool):
         normalized = bool(enabled)
@@ -115,24 +133,23 @@ class Config:
         self._persist_config_key('startup_notify', '1' if normalized else '0')
         self.startup_notify = normalized
 
-    def set_language(self, language: str):
-        normalized = self._normalize_language(language)
-        if normalized == '':
-            raise ValueError('language must be zh or en')
-        self._persist_config_key('language', normalized)
-        self.language = normalized
+    def set_theme(self, theme: str):
+        if theme not in THEMES:
+            raise ValueError(f'unknown theme {theme}')
+        self._persist_config_key('theme', theme)
+        self.theme = theme
 
     def set_key(self, key: str):
         normalized = (key or '').strip()
         if normalized == '':
-            raise ValueError('密钥不能为空')
+            raise ValueError('key cannot be empty')
         self._persist_config_key('key', normalized)
         self.key = normalized
 
     def set_port(self, port: int):
         value = int(port)
         if value < 1 or value > 65535:
-            raise ValueError('端口范围必须为 1-65535')
+            raise ValueError('port must be in range 1-65535')
         self._persist_config_key('port', str(value))
         self.port = value
 
@@ -150,10 +167,9 @@ class Config:
         self,
         key: str,
         port: int,
-        save_path: str,
+        save_path: str | None,
         auto_start: bool,
         startup_notify: bool | None = None,
-        elevate: bool = False,
         persist_device_id: bool = False,
     ):
         normalized_key = (key or '').strip()
@@ -164,60 +180,53 @@ class Config:
         if normalized_port < 1 or normalized_port > 65535:
             raise ValueError('port must be in range 1-65535')
 
-        default_path = os.path.join(os.path.expanduser('~'), 'Downloads')
-        normalized_path = (save_path or '').strip()
-        if normalized_path == '' or os.path.normcase(normalized_path) == os.path.normcase(default_path):
-            final_save_path = default_path
-            save_path_value = ''
-        else:
-            final_save_path = normalized_path
-            save_path_value = normalized_path
-
         normalized_auto_start = bool(auto_start)
         normalized_startup_notify = self.startup_notify if startup_notify is None else bool(startup_notify)
 
         updates = {
             'key': normalized_key,
             'port': str(normalized_port),
-            'save_path': save_path_value,
             'auto_start': '1' if normalized_auto_start else '0',
             'startup_notify': '1' if normalized_startup_notify else '0',
         }
-        normalized_language = self._normalize_language(self.language)
-        if normalized_language == '':
-            normalized_language = self._detect_default_language()
-        updates['language'] = normalized_language
+        # None keeps the stored folder, which may be on a drive that is unplugged right now.
+        final_save_path = self.save_path
+        if save_path is not None:
+            default_path = os.path.join(os.path.expanduser('~'), 'Downloads')
+            normalized_path = save_path.strip()
+            is_default = normalized_path == '' or os.path.normcase(normalized_path) == os.path.normcase(default_path)
+            final_save_path = default_path if is_default else normalized_path
+            updates['save_path'] = '' if is_default else normalized_path
         if persist_device_id:
             updates['device_id'] = self.device_id
-        self._persist_config_updates(updates, elevate=elevate)
+        self._persist_config_updates(updates)
         self.key = normalized_key
         self.port = normalized_port
         self.save_path = final_save_path
         self.auto_start = normalized_auto_start
         self.startup_notify = normalized_startup_notify
-        self.language = normalized_language
 
-    def _persist_config_key(self, key: str, value: str, elevate: bool = False):
-        self._persist_config_updates({key: value}, elevate=elevate)
+    def _persist_config_key(self, key: str, value: str):
+        self._persist_config_updates({key: value})
 
-    def _persist_config_updates(self, updates: dict[str, str], elevate: bool = False):
+    def _persist_config_updates(self, updates: dict[str, str]):
         if not updates:
             return
 
-        try:
-            with open(self.config_path, 'r', encoding='utf-8') as f:
-                content = f.read()
-        except FileNotFoundError:
-            content = ''
-
-        new_content = self._build_updated_config_content(content, updates)
-        self._write_config_content(new_content, elevate=elevate)
+        with self._write_lock:
+            try:
+                with open(self.config_path, 'r', encoding='utf-8') as f:
+                    content = f.read()
+            except FileNotFoundError:
+                content = ''
+            self._write_config_content(self.with_updates(content, updates))
         if not self.config.has_section('config'):
             self.config.add_section('config')
         for update_key, update_value in updates.items():
             self.config.set('config', update_key, update_value)
 
-    def _build_updated_config_content(self, content: str, updates: dict[str, str]) -> str:
+    @staticmethod
+    def with_updates(content: str, updates: dict[str, str]) -> str:
         newline = '\r\n' if '\r\n' in content else '\n'
         lines = content.splitlines()
         in_config_section = False
@@ -279,40 +288,11 @@ class Config:
             new_content += newline
         return new_content
 
-    def _write_config_content(self, new_content: str, elevate: bool = False):
-        try:
-            with open(self.config_path, 'w', encoding='utf-8', newline='') as f:
-                f.write(new_content)
-                return
-        except PermissionError:
-            if not elevate:
-                raise
-        if os.name != 'nt':
-            raise PermissionError(f'Permission denied while writing: {self.config_path}')
-        self._write_config_content_with_elevation(new_content)
-
-    def _write_config_content_with_elevation(self, new_content: str):
-        content_file = ''
-        try:
-            with tempfile.NamedTemporaryFile('w', encoding='utf-8', delete=False, newline='') as temp_content:
-                temp_content.write(new_content)
-                content_file = temp_content.name
-
-            exit_code = run_elevated_task(TASK_WRITE_CONFIG, content_file, self.config_path)
-            if exit_code != 0:
-                try:
-                    with open(self.config_path, 'r', encoding='utf-8') as check_file:
-                        if check_file.read() == new_content:
-                            return
-                except Exception:
-                    pass
-                raise PermissionError(
-                    f'Failed to write config.ini with administrator rights (exit code {exit_code}).'
-                )
-        finally:
-            for temp_path in (content_file,):
-                if temp_path and os.path.exists(temp_path):
-                    try:
-                        os.remove(temp_path)
-                    except OSError:
-                        pass
+    def _write_config_content(self, new_content: str):
+        # Written next to the file and swapped in, so a power cut never leaves half a file behind.
+        draft = self.config_path + '.new'
+        with open(draft, 'w', encoding='utf-8', newline='') as f:
+            f.write(new_content)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(draft, self.config_path)

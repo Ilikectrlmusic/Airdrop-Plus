@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AirDrop">
+  <meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101317" media="(prefers-color-scheme: dark)">
+  <meta name="format-detection" content="telephone=no">
+  <title>AirDrop</title>
+  <link rel="apple-touch-icon" href="/static/touch-icon.png">
+  <link rel="icon" href="/static/icon.svg">
+  <link rel="stylesheet" href="/web/css/base.css">
+  <link rel="stylesheet" href="/web/css/mobile.css">
+  <script type="module" src="/web/js/mobile.js"></script>
+</head>
+<body data-link="connecting">
+  <main>
+    <section class="stage" id="stage">
+      <canvas class="thread" id="thread" aria-hidden="true"></canvas>
+      <div class="pc" id="pc"><div class="pc-screen" id="pc-screen"></div></div>
+      <div class="pc-tag"><strong id="pc-name"></strong><span id="pc-note"></span></div>
+      <button class="puck" id="puck"><span class="puck-face" id="puck-face"></span></button>
+      <div class="hint" id="hint" role="status"></div>
+      <div class="actions">
+        <button class="btn" id="write"></button>
+        <button class="btn" id="fetch"></button>
+        <button class="btn" id="discard"></button>
+      </div>
+      <div class="away" id="away">
+        <ul id="away-ways"></ul>
+        <a class="btn primary" id="away-go" hidden></a>
+        <p id="away-note"></p>
+      </div>
+    </section>
+
+    <section class="inbox" id="inbox" hidden>
+      <h2 id="inbox-title"></h2>
+      <ul id="items"></ul>
+    </section>
+  </main>
+
+  <section class="pair" id="pair" hidden>
+    <h1 id="pair-title"></h1>
+    <p id="pair-body"></p>
+    <form id="pair-form">
+      <label for="pair-key" id="pair-label"></label>
+      <div class="pair-row">
+        <input id="pair-key" class="mono" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go">
+        <button class="btn primary" id="pair-go"></button>
+      </div>
+      <p class="error" id="pair-error" role="alert"></p>
+    </form>
+  </section>
+
+  <input id="picker" type="file" multiple hidden>
+
+  <dialog class="composer" id="composer" aria-labelledby="write">
+    <form method="dialog" id="composer-form">
+      <textarea id="composer-text" rows="5"></textarea>
+      <div class="composer-actions">
+        <button class="btn" type="button" id="composer-cancel"></button>
+        <button class="btn primary" type="submit" id="composer-send"></button>
+      </div>
+      <p class="error" id="composer-error" role="alert"></p>
+    </form>
+  </dialog>
+
+  <dialog class="setup" id="setup" aria-labelledby="setup-title"></dialog>
+
+  <dialog class="viewer" id="viewer">
+    <button class="viewer-close" id="viewer-close"></button>
+    <img id="viewer-image" alt="">
+    <video id="viewer-media" controls playsinline hidden></video>
+    <div class="viewer-foot"><p id="viewer-hint"></p><div id="viewer-save"></div></div>
+  </dialog>
+</body>
+</html>
