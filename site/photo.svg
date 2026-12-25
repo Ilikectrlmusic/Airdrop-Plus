@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="800" height="800">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#123a8c"/><stop offset=".38" stop-color="#6d7fcf"/><stop offset=".62" stop-color="#ff9f86"/><stop offset=".8" stop-color="#ffd3ab"/></linearGradient>
+    <radialGradient id="glow" cx="268" cy="214" r="190" gradientUnits="userSpaceOnUse"><stop stop-color="#fff0d2"/><stop offset=".2" stop-color="#ffd9a8" stop-opacity=".75"/><stop offset="1" stop-color="#ffb08a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="far" x2="0" y2="1"><stop stop-color="#a68bb8"/><stop offset="1" stop-color="#e0a7a8"/></linearGradient>
+    <linearGradient id="mid" x2="0" y2="1"><stop stop-color="#4f5ba8"/><stop offset="1" stop-color="#8b78ae"/></linearGradient>
+    <linearGradient id="near" x2="0" y2="1"><stop stop-color="#1c2f73"/><stop offset="1" stop-color="#101c4a"/></linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#sky)"/>
+  <rect width="400" height="400" fill="url(#glow)"/>
+  <circle cx="268" cy="214" r="30" fill="#fffaf0"/>
+  <path d="M0 262 48 226l30 18 58-52 44 40 34-20 52 44 40-26 46 32 48-28v166H0z" fill="url(#far)"/>
+  <path d="M0 306 62 254l40 30 66-62 58 58 38-26 60 46 34-18 42 26v92H0z" fill="url(#mid)"/>
+  <path d="M0 352c60-34 104-40 158-18s96 30 142 8 76-22 100-16v74H0z" fill="url(#near)"/>
+</svg>

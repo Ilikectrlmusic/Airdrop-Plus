@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en" class="at-top">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AirDrop for Windows: iPhone to PC over your own Wi-Fi</title>
+  <meta name="description" content="Free, open-source app that sends photos, files and copied text between iPhone and Windows PC over your own Wi-Fi. No cable, no cloud, no app on the phone.">
+  <link rel="canonical" href="https://airdrop-for-windows.vercel.app/">
+  <meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101317" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AirDrop for Windows: iPhone to PC over your own Wi-Fi">
+  <meta property="og:description" content="Throw photos, files and copied text from iPhone to Windows. Free, open source, no app on the phone.">
+  <meta property="og:url" content="https://airdrop-for-windows.vercel.app/">
+  <meta property="og:image" content="https://airdrop-for-windows.vercel.app/og.png">
+  <meta property="og:image:alt" content="A blue and a red sheet of glass, the PC and the phone, next to the words: Throw it to your PC.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="touch-icon.png">
+  <link rel="preload" href="fonts/red-hat-display.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/red-hat-text.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/page.css">
+  <link rel="stylesheet" href="css/stage.css">
+  <link rel="stylesheet" href="css/card.css">
+  <link rel="modulepreload" href="js/acts.js">
+  <link rel="modulepreload" href="js/card.js">
+  <link rel="modulepreload" href="js/glass.js">
+  <link rel="modulepreload" href="js/letters.js">
+  <link rel="modulepreload" href="js/motion.js">
+  <link rel="modulepreload" href="js/poses.js">
+  <link rel="modulepreload" href="js/throw.js">
+  <link rel="modulepreload" href="js/tiles.js">
+  <script type="module" src="js/main.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "AirDrop",
+    "alternateName": "AirDrop for Windows and iPhone",
+    "description": "Free, open-source app that sends photos, files and copied text between iPhone and Windows PC over the local Wi-Fi. An independent project, not made by Apple.",
+    "url": "https://airdrop-for-windows.vercel.app/",
+    "image": "https://airdrop-for-windows.vercel.app/og.png",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Windows 10, Windows 11",
+    "downloadUrl": "https://github.com/vinitgirdhar/Airdrop/releases/latest/download/AirDrop-Setup.exe",
+    "sameAs": "https://github.com/vinitgirdhar/Airdrop",
+    "license": "https://opensource.org/license/mit",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#questions">Skip to the questions</a>
+
+  <header class="bar">
+    <a class="brand" href="#top"><img src="icon.svg" alt="" width="32" height="32">AirDrop</a>
+    <nav>
+      <a class="btn small get-file" href="https://github.com/vinitgirdhar/Airdrop/releases/latest/download/AirDrop-Setup.exe">Download</a>
+      <a class="quiet" href="https://github.com/vinitgirdhar/Airdrop">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="story">
+      <div class="stage" id="stage" data-scene="0" aria-hidden="true">
+        <svg class="range" id="range" viewBox="-100 -100 200 200"><circle class="edge" r="98"/><circle class="wave" r="98"/><circle class="wave" r="98"/><circle class="wave" r="98"/></svg>
+        <div class="slab pc" id="pc">
+          <span class="sheen"></span>
+          <span class="code"><img src="qr.svg" alt="" width="200" height="200"><i></i></span>
+          <span class="paste"><b>Meet me at platform 4</b></span>
+        </div>
+        <div class="slab phone" id="phone">
+          <span class="sheen"></span>
+          <span class="pill"><svg class="icon" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Paired</span>
+        </div>
+      </div>
+
+      <div class="sky">
+        <svg class="trails" id="trails" aria-hidden="true"></svg>
+        <div class="air" id="air"></div>
+        <div class="corner" id="corner">
+          <div class="card" id="card" aria-live="off">
+            <div class="shape"></div>
+            <div class="face"><div class="picture" id="picture"></div><span class="packet"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span></div>
+            <div class="told"><strong id="card-title"></strong><span id="card-note"></span></div>
+            <div class="tools" id="card-tools"></div>
+          </div>
+          <svg class="cursor" id="cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5v17l4.4-4.2 2.9 6.6 3-1.3-2.9-6.5h6.1z"/></svg>
+        </div>
+      </div>
+
+      <div class="words">
+        <section class="scene hero">
+          <div class="say">
+            <h1><span>Throw it to</span> <span>your PC.</span></h1>
+            <p>Photos, files and copied text, from iPhone to Windows over your own <span class="whole">Wi-Fi</span>.<span class="for-pc"> No cable, no cloud, nothing to install on the phone.</span></p>
+            <div class="get">
+              <a class="btn get-file" href="https://github.com/vinitgirdhar/Airdrop/releases/latest/download/AirDrop-Setup.exe"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="arrow" d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 20h14"/></svg>Download for Windows</a>
+              <button class="link" id="send" hidden>Send this page to your PC</button>
+            </div>
+            <p class="fine" id="note" role="status">Free and open source. <span class="for-pc">For Windows 10 and 11 (64-bit). </span>Not made by Apple.</p>
+          </div>
+          <p class="hint" id="hint" aria-hidden="true"><span class="for-pc">Grab it and throw it</span><span class="for-phone">Flick it up</span></p>
+        </section>
+
+        <section class="scene next">
+          <div class="say">
+            <h2>Scan once.</h2>
+            <p>Point the iPhone camera at the code on your PC. It opens in Safari, already paired, and from then on the two know each other.</p>
+          </div>
+        </section>
+
+        <section class="scene next">
+          <div class="say">
+            <h2>Copy it right&nbsp;there.</h2>
+            <p>A small card shows what arrived. One click copies the text, the photo or the whole batch. Another one opens it.</p>
+          </div>
+        </section>
+
+        <section class="scene next both">
+          <div class="say">
+            <h2>Any file. Both&nbsp;ways.</h2>
+            <p>Photos, videos, documents, zips. They arrive byte for byte, with their own names. Drop a file on the PC window and it shows up on the phone.</p>
+          </div>
+        </section>
+
+        <section class="scene next">
+          <div class="say">
+            <h2>It never leaves the&nbsp;room.</h2>
+            <p>Phone and PC talk to each other directly, over your <span class="whole">Wi-Fi</span>. No account, no cloud, no ads, no tracking.</p>
+          </div>
+        </section>
+
+        <section class="scene next last">
+          <div class="say">
+            <h2>Now catch.</h2>
+            <div class="get">
+              <a class="btn get-file" href="https://github.com/vinitgirdhar/Airdrop/releases/latest/download/AirDrop-Setup.exe"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="arrow" d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 20h14"/></svg>Download for Windows</a>
+              <a class="link" href="https://github.com/vinitgirdhar/Airdrop">Read the code on GitHub</a>
+            </div>
+            <p class="fine">The file is not signed yet, so Windows may say that it does not know the publisher. Choose <b>More info</b>, then <b>Run anyway</b>. When it asks about the network, choose <b>Allow</b>.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="questions" id="questions">
+      <h2>Questions</h2>
+      <div>
+        <details name="faq" open>
+          <summary>How do I send files from an iPhone to a Windows PC?</summary>
+          <p>Install AirDrop on the PC, point the iPhone camera at the code in its window and open the link. Then pick photos or files on that page, and they land in your Downloads folder. Phone and PC have to be on the same <span class="whole">Wi-Fi</span>, or the PC on the hotspot of the iPhone.</p>
+        </details>
+        <details name="faq">
+          <summary>Does AirDrop work with Windows?</summary>
+          <p>The AirDrop that Apple builds into its devices has no Windows version. This is an independent app with the same idea, made for exactly that gap: an iPhone on one side, a Windows PC on the other.</p>
+        </details>
+        <details name="faq">
+          <summary>Do I need an app on the iPhone?</summary>
+          <p>No. The iPhone uses a page in Safari that comes from your own PC. You can add it to the Home Screen, where it opens like an app and stays paired. An optional Shortcut puts it into the share sheet.</p>
+        </details>
+        <details name="faq">
+          <summary>Can I copy text on the iPhone and paste it on the PC?</summary>
+          <p>Yes. Text you send from the phone lands on the Windows clipboard, ready to paste. One button sends the clipboard of the PC to the phone.</p>
+        </details>
+        <details name="faq">
+          <summary>Is it private?</summary>
+          <p>Nothing passes through a server on the internet, and your files and clipboard open only with a key or a private link that your PC made. The connection itself is not encrypted, so use it on networks you trust, such as the one at home.</p>
+        </details>
+        <details name="faq">
+          <summary>Does it work without internet?</summary>
+          <p>Yes. Phone and PC only need to be on the same <span class="whole">Wi-Fi</span>. You need the internet once, to download the app.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>An independent open-source project under the MIT licence, based on <a href="https://github.com/Ilikectrlmusic/Airdrop-Plus">Airdrop-Plus</a>. Not made by, connected with or approved by Apple. AirDrop, iPhone and Safari are trademarks of Apple Inc. Windows is a trademark of Microsoft.</p>
+    <p><a href="https://github.com/vinitgirdhar/Airdrop">Code</a> <a href="https://github.com/vinitgirdhar/Airdrop/releases">All versions</a></p>
+  </footer>
+</body>
+</html>
