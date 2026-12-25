@@ -202,7 +202,7 @@ window.addEventListener('hashchange', start);
     drop the page while the Shortcuts app is in front. */
 function showSetup() {
   if (installed || $('#setup').open || !new URLSearchParams(location.hash.slice(1)).has('shortcut')) return;
-  openSetup({ DeviceID: app.name.replace('.local', ''), Key: app.key, Port: location.port });
+  openSetup(`${location.origin}/shortcut?k=${encodeURIComponent(app.key)}`);
 }
 $('#setup').addEventListener('close', () => history.replaceState(null, '', `#k=${encodeURIComponent(app.key)}`));
 

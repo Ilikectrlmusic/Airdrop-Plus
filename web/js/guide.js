@@ -1,12 +1,12 @@
-// How to set up the iOS Shortcut. The phone beside the steps is drawn here and carries this
-// PC's own values, so it can not go out of date the way a video does.
+// How to set up the iOS Shortcut. The phone beside the steps is drawn here,
+// so it can not go out of date the way a video does.
 
 import { $, h, icon } from './dom.js';
 import { closeButton, openBelowBar } from './desktop-dialogs.js';
 import { t } from './desktop-text.js';
 import { QrCanvas } from './qr.js';
 
-const SHORTCUT = 'AirDrop Plus'; // its name on iCloud
+const SHORTCUT = 'Send to PC'; // its name on the iPhone
 const RUNS = 3;
 const EASE = 'cubic-bezier(.2, .8, .2, 1)';
 const RISE = { opacity: 0, translate: '0 10px' };
@@ -51,19 +51,14 @@ function installScene(app) {
   return { nodes: [h('div', { class: 'scan' }, canvas)], play() {}, spoken: true };
 }
 
-function valuesScene(app) {
-  const { show, tap, play } = scene(8000);
-  const row = (label, example, field, at) => line(h('span', {}, label),
-    h('span', { class: 'value' },
-      show(h('s', {}, example), 0, at, FADE),
-      show(h('b', { class: 'mono' }, String(app.settings[field])), at + .04, 1, TYPED)),
-    tap(at));
+function connectScene(app) {
+  const { show, tap, play } = scene(6000);
   return {
     nodes: [
-      h('div', { class: 'top' }, tile('small'), SHORTCUT, icon('arrow')),
-      h('div', { class: 'card' }, h('strong', {}, 'Dictionary'),
-        row('DeviceID', '', 'device_id', .12), row('Key', '123456', 'key', .36), row('Port', '53843', 'port', .6)),
-      h('div', { class: 'card faint' }, line(), line(), line()),
+      h('div', { class: 'top' }, app.pc),
+      h('div', { class: 'card' }, h('strong', {}, 'iOS Shortcut'),
+        line('Get the Shortcut', icon('check')), line(h('strong', {}, 'Connect'), tile('small'), tap(.3)), line('Done')),
+      show(h('div', { class: 'toast' }, icon('check'), `Ready for ${app.pc}`), .46),
     ],
     play,
   };
@@ -114,13 +109,10 @@ function tapScene() {
   };
 }
 
-const values = (app) => h('div', {}, [['DeviceID', 'device_id'], ['Key', 'key'], ['Port', 'port']].map(([label, field]) =>
-  h('div', { class: 'pair-row' }, h('span', {}, label), h('span', { class: 'mono' }, String(app.settings[field])))));
-
 export function openGuide(app) {
   const dialog = $('#guide');
   const media = h('div', { class: 'guide-media' });
-  const steps = [{ draw: installScene }, { draw: valuesScene, extra: values }, { draw: shareScene }, { draw: homeScene }, { draw: tapScene }];
+  const steps = [{ draw: installScene }, { draw: connectScene }, { draw: shareScene }, { draw: homeScene }, { draw: tapScene }];
   const buttons = steps.map((_, i) => h('button', { 'aria-expanded': 'false', onclick: () => select(i) },
     h('span', { class: 'mono' }, String(i + 1)), t(`step${i + 1}`)));
 
@@ -136,8 +128,8 @@ export function openGuide(app) {
     h('div', { class: 'guide-steps' },
       h('h2', { id: 'guide-title' }, t('guideTitle')),
       h('p', { class: 'muted' }, t('guideBody')),
-      h('ol', {}, steps.map(({ extra }, i) => h('li', { class: 'step' }, buttons[i],
-        h('div', { class: 'step-body' }, h('div', {}, h('p', { class: 'muted' }, t(`step${i + 1}Body`)), extra?.(app))))))),
+      h('ol', {}, steps.map((_, i) => h('li', { class: 'step' }, buttons[i],
+        h('div', { class: 'step-body' }, h('div', {}, h('p', { class: 'muted' }, t(`step${i + 1}Body`)))))))),
     media,
     closeButton(() => dialog.close()));
   openBelowBar(dialog);

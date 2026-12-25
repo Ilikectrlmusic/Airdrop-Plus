@@ -1,39 +1,34 @@
-// Fills in the iOS Shortcut. iOS lets no page write into a Shortcut, so each value goes there with one tap and a paste.
+// Sets up the iOS Shortcut. iOS lets no page write into a Shortcut, but a page may run one with a text.
+// This one keeps the address it is run with and sends everything shared afterwards there.
 
-import { $, copyText, h, icon } from './dom.js';
+import { $, h, icon } from './dom.js';
 import { t } from './mobile-text.js';
 
-const SHORTCUT = 'https://www.icloud.com/shortcuts/87c14547b1de4195b903ce1d18495c2f';
-const EDITOR = `shortcuts://open-shortcut?name=${encodeURIComponent('AirDrop Plus')}`;
-const PRESET = { Port: '53843' }; // what the Shortcut comes with
+const NAME = 'Send to PC';
+const SHORTCUT = 'shortcuts://'; // TODO: its iCloud link, as soon as it is shared
 
-/** @param {Record<string, string>} values by the name they have in the Shortcut */
-export function openSetup(values) {
+/** @param {string} address where the PC takes files from a Shortcut, with the key */
+export function openSetup(address) {
   const dialog = $('#setup');
-  const finish = h('button', { class: 'btn', onclick: () => dialog.close() }, t('done'));
-  const missing = Object.entries(values).filter(([name, value]) => PRESET[name] !== value);
+  const run = `shortcuts://run-shortcut?name=${encodeURIComponent(NAME)}&input=text&text=${encodeURIComponent(address)}`;
   const tasks = [
-    h('a', { class: 'btn', href: SHORTCUT, target: '_blank', rel: 'noopener noreferrer' }, t('addShortcut')),
-    ...missing.map(([name, value]) => h('a', { class: 'btn', href: EDITOR, 'aria-label': `${t('copy')} ${name}`, onclick: () => copyText(value) }, t('copy'))),
-    finish,
+    h('a', { class: 'btn', href: SHORTCUT }, t('addShortcut')),
+    h('a', { class: 'btn', href: run }, t('connectShortcut')),
+    h('button', { class: 'btn', onclick: () => dialog.close() }, t('done')),
   ];
   // The next thing to do is always the dark button.
   const mark = (next) => tasks.forEach((task, i) => task.classList.toggle('primary', i === next));
   tasks.slice(0, -1).forEach((task, i) => task.addEventListener('click', () => {
+    if (!task.classList.contains('done')) task.prepend(icon('check'));
     task.classList.add('done');
-    task.replaceChildren(icon('check'), i ? t('copied') : t('addShortcut'));
-    mark(tasks.findIndex((other) => !other.classList.contains('done')));
+    mark(i + 1);
   }));
   mark(0);
 
-  const step = (n, title, note, ...more) => h('li', { style: { '--i': n } }, h('span', { class: 'mono' }, String(n)),
-    h('div', {}, h('h3', {}, t(title)), h('p', {}, t(note)), ...more));
   dialog.replaceChildren(
     h('h2', { id: 'setup-title', tabindex: -1, autofocus: true }, t('setupTitle')),
-    h('ol', {},
-      step(1, 'setupAdd', 'setupAddNote', tasks[0]),
-      step(2, 'setupFill', 'setupFillNote', missing.map(([name, value], i) => h('div', { class: 'value' },
-        h('span', {}, name, h('b', { class: 'mono' }, value)), tasks[i + 1]))),
-      step(3, 'setupUse', 'setupUseNote', finish)));
+    h('ol', {}, ['setupAdd', 'setupConnect', 'setupUse'].map((step, i) => h('li', { style: { '--i': i + 1 } },
+      h('span', { class: 'mono' }, String(i + 1)),
+      h('div', {}, h('h3', {}, t(step)), h('p', {}, t(`${step}Note`)), tasks[i])))));
   dialog.showModal();
 }

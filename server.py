@@ -357,6 +357,8 @@ class Server:
 
     def should_convert_upload_to_clipboard(self, filename: str, head_bytes: bytes) -> bool:
         """Copied text arrives named like 'Text.txt' or with no extension. Every other type is a document."""
+        if re.fullmatch(rb'\s*https?://\S+\s*', head_bytes):
+            return True  # a shared link, which may be named like its site: 'example.com'
         extension = re.search(r'\.[a-z0-9]{1,10}$', filename.lower())
         if extension and extension.group() not in self.CLIPBOARD_EXTENSIONS:
             return False
@@ -470,9 +472,11 @@ class Server:
             self._file_arrived(file_path, batch=len(notify_content.splitlines()))
             return Result.success(msg='Sent successfully')
 
-        @self.blueprint.route(SHORTCUT_PATH, methods=['POST'])
+        @self.blueprint.route(SHORTCUT_PATH, methods=['GET', 'POST'])
         def take_from_shortcut():
-            """This address is all the Shortcut knows. It shows the words it gets back."""
+            """This address is all the Shortcut knows. It asks once when it is set up, and shows the words it gets back."""
+            if request.method == 'GET':
+                return _words(f'Ready. Share anything to {socket.gethostname()}.')
             if 'file' not in request.files:
                 return _words('Nothing arrived. Share a file, or copy something first.', 400)
             text, file_path = self._take_upload(request.files['file'], as_file=False)
