@@ -89,6 +89,10 @@ $numbers = @{
 foreach ($name in $texts.Keys) { Set-ItemProperty $listing $name $texts[$name] }
 foreach ($name in $numbers.Keys) { Set-ItemProperty $listing $name $numbers[$name] -Type DWord }
 
+# Windows remembers icons by their path, so without this the desktop keeps showing the one of the old version.
+Add-Type -Namespace AirDrop -Name Shell -MemberDefinition '[DllImport("shell32.dll")] public static extern void SHChangeNotify(int what, uint flags, IntPtr one, IntPtr two);'
+[AirDrop.Shell]::SHChangeNotify(0x08000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero)  # SHCNE_ASSOCCHANGED, SHCNF_FLUSH
+
 # The app adds itself to the Windows startup when that setting is on.
 Start-Process $exe
 Write-Host "AirDrop is installed in $target"

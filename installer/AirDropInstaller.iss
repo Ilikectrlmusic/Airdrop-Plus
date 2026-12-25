@@ -28,6 +28,8 @@ WizardSmallImageFile=..\static\touch-icon-clear.png
 OutputDir=..\dist\installer
 OutputBaseFilename=AirDrop-Setup
 SolidCompression=yes
+; Windows remembers icons by their path. This makes it look again, so an update shows the new one.
+ChangesAssociations=yes
 
 [InstallDelete]
 ; An update leaves nothing of the version before.
