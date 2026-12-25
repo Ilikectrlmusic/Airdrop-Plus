@@ -171,7 +171,7 @@ GitHub builds the setup file with [Inno Setup](https://jrsoftware.org/isinfo.php
 <details>
 <summary><b>API</b>, for your own Shortcuts and scripts</summary>
 
-Send the key in the `Authorization` header. The Shortcut routes also need `ShortcutVersion`, the lowest app version the Shortcut works with. App 2.3 accepts every version up to 2.3.
+Send the key in the `Authorization` header. The Shortcut routes also need `ShortcutVersion`, the lowest app version the Shortcut works with. App 2.4 accepts every version up to 2.4.
 
 **Shortcut routes**
 
