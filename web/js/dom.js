@@ -24,6 +24,9 @@ const ICONS = {
   share: 'M12 15V3M8 6.5L12 3l4 3.5M7 10H5v11h14V10h-2',
   arrow: 'M6 9.5l6 6 6-6',
   wifi: 'M3 9.5a13 13 0 0 1 18 0M6.2 13a8.4 8.4 0 0 1 11.6 0M9.4 16.4a3.8 3.8 0 0 1 5.2 0M12 19.6v.01',
+  system: 'M3 5h18v11H3zM9 20h6M12 16v4',
+  light: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  dark: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
   link: 'M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7L12 17.7',
 };
 
@@ -41,16 +44,19 @@ export function h(tag, props = {}, ...children) {
   return node;
 }
 
-export function icon(name) {
+/** A line drawing. */
+export function sketch(viewBox, d, className = '') {
   const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('class', 'icon');
+  svg.setAttribute('viewBox', viewBox);
+  svg.setAttribute('class', className);
   svg.setAttribute('aria-hidden', 'true');
   const path = document.createElementNS(SVG, 'path');
-  path.setAttribute('d', ICONS[name]);
+  path.setAttribute('d', d);
   svg.append(path);
   return svg;
 }
+
+export const icon = (name) => sketch('0 0 24 24', ICONS[name], 'icon');
 
 /** Replace a block of copy; its children rise in one after another. */
 export function swap(node, ...children) {

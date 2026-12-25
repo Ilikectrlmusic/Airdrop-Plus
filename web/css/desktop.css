@@ -142,22 +142,10 @@ dialog::backdrop { background: rgb(10 13 17 / .34); opacity: 0; transition: opac
 dialog[open]::backdrop { opacity: 1; }
 @starting-style { dialog[open]::backdrop { opacity: 0; } }
 
-.panel { position: fixed; inset: 0 0 0 auto; width: 440px; height: 100%; padding: 20px 32px 32px; overflow-y: auto; box-shadow: var(--shadow); translate: 100% 0; transition: translate .5s var(--ease), overlay .5s allow-discrete, display .5s allow-discrete; }
-.panel[open] { translate: 0 0; }
-@starting-style { .panel[open] { translate: 100% 0; } }
-.dialog-head { display: flex; align-items: center; justify-content: space-between; margin-right: -10px; }
-.dialog-head h2 { font-size: 26px; letter-spacing: -.015em; }
-.group { padding: 22px 0; border-top: 1px solid var(--rule); display: grid; gap: 16px; }
-.group:first-of-type { border-top: 0; }
-.panel .folder, .panel input { background: var(--paper); }
 .pair-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
 .pair-row > span:first-child { font-weight: 600; }
 .pair-row .mono { font-size: 17px; letter-spacing: .04em; user-select: text; cursor: text; }
 .pair-row .end { display: flex; align-items: center; margin-right: -10px; } /* icons, not their hit areas, meet the edge */
-.pair-row input { width: 96px; height: 40px; padding: 0 14px; border: 2px solid transparent; border-radius: 12px; font-family: var(--mono); font-weight: 500; text-align: right; }
-.pair-row input:focus { outline: none; border-color: var(--ink); }
-.confirm { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: var(--paper); animation: rise .5s var(--ease); }
-.confirm div { display: flex; gap: 8px; }
 .copied { color: var(--to-pc) !important; }
 
 @media (max-height: 640px) {

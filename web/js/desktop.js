@@ -1,6 +1,6 @@
 import { $, bump, collapse, extension, formatSize, formatTime, h, hitsControl, icon, shortLink, swap } from './dom.js';
 import { t } from './desktop-text.js';
-import { openSettings } from './desktop-dialogs.js';
+import { openSettings } from './settings.js';
 import { openGuide } from './guide.js';
 import { QrCanvas } from './qr.js';
 import { Thread } from './thread.js';
