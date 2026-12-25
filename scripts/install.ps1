@@ -22,6 +22,14 @@ function Stop-App {
     }
 }
 
+# The helpers of the window (WebView2) end a moment after the app and hold its folder until then.
+function Move-Folder([string]$From, [string]$To) {
+    for ($try = 1; ; $try++) {
+        try { [IO.Directory]::Move($From, $To); return } catch { if ($try -ge 20) { throw } }
+        Start-Sleep -Milliseconds 500
+    }
+}
+
 if ($Uninstall) {
     Stop-App
     Remove-Item $shortcuts -Force -ErrorAction SilentlyContinue
@@ -47,9 +55,9 @@ Copy-Item $PSCommandPath $fresh
 Stop-App
 # Only renamed, which happens completely or not at all. Deleting, and Move-Item too, would stop halfway
 # when another program still has one of the files open.
-if (Test-Path $target) { [IO.Directory]::Move($target, $old) }
-try { [IO.Directory]::Move($fresh, $target) } catch {
-    if (Test-Path $old) { [IO.Directory]::Move($old, $target) }
+if (Test-Path $target) { Move-Folder $target $old }
+try { Move-Folder $fresh $target } catch {
+    if (Test-Path $old) { Move-Folder $old $target }
     throw
 }
 Remove-Item $old -Recurse -Force -ErrorAction SilentlyContinue
