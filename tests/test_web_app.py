@@ -1,5 +1,6 @@
 import base64
 import configparser
+import ctypes
 import io
 import os
 import re
@@ -10,8 +11,9 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import DEFAULT, Mock, patch
 
+import win32con
 from PIL import Image
 
 from clipboard import ClipboardUtil
@@ -196,6 +198,34 @@ class WebAppTests(unittest.TestCase):
                 self.assertTrue(self.hub.send_clipboard(clip))
         contents = [Path(i['path']).read_bytes() for i in self.hub.snapshot()['items']]
         self.assertEqual(contents, [b'two', b'one'])
+
+    def test_copied_files_can_be_pasted(self):
+        paths = [self.file('one.txt'), self.file('रसीद 😀.pdf')]
+        with patch.multiple('clipboard', OpenClipboard=DEFAULT, EmptyClipboard=DEFAULT, SetClipboardData=DEFAULT,
+                            CloseClipboard=DEFAULT) as clip:
+            self.assertEqual(ClipboardUtil.set_files(paths), (True, None))
+            self.assertFalse(ClipboardUtil.set_files([])[0])
+        (kind, data), = (call.args for call in clip['SetClipboardData'].call_args_list)
+        self.assertEqual(kind, win32con.CF_HDROP)
+
+        # Windows reads the list the way it does for a program that pastes.
+        allocate, name_of = ctypes.windll.kernel32.GlobalAlloc, ctypes.windll.shell32.DragQueryFileW
+        allocate.restype, name_of.argtypes = ctypes.c_void_p, (ctypes.c_void_p, ctypes.c_uint, ctypes.c_wchar_p, ctypes.c_uint)
+        memory = allocate(0, ctypes.c_size_t(len(data)))
+        self.addCleanup(ctypes.windll.kernel32.GlobalFree, ctypes.c_void_p(memory))
+        ctypes.memmove(memory, data, len(data))
+        name = ctypes.create_unicode_buffer(300)
+        self.assertEqual(name_of(memory, 0xFFFFFFFF, None, 0), len(paths))
+        self.assertEqual([name_of(memory, i, name, 300) and name.value for i in range(len(paths))], paths)
+
+    def test_only_a_plain_web_address_opens_in_the_browser(self):
+        api = Api(Mock(), self.hub, Mock(), 'app.py', dict)
+        for text, opens in ((' https://example.com/a?b=c#d\n', True), ('HTTP://EXAMPLE.COM', True),
+                            ('see https://example.com', False), ('file:///C:/Windows', False),
+                            ('javascript:alert(1)', False), ('https://a.b/" --flag', False), ('https://a.b/"x', False)):
+            with self.subTest(text), patch('desktop_ui.webbrowser.open', return_value=True) as browser:
+                self.assertEqual(api.open_item(self.hub.add('in', 'text', '', text=text)['id']), opens)
+                self.assertEqual([call.args for call in browser.call_args_list], [(text.strip(),)] if opens else [])
 
     def test_very_long_name_keeps_its_extension(self):
         self.assertEqual(self.upload('L' * 240 + '.pdf', b'x', as_file='1'), 200)

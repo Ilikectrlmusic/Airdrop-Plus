@@ -1,10 +1,12 @@
 import base64
 import io
 import os
+import struct
 
 import pyperclip
 import win32con
-from win32clipboard import OpenClipboard, GetClipboardData, CloseClipboard, IsClipboardFormatAvailable
+from win32clipboard import (
+    CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard, SetClipboardData)
 from PIL import Image, ImageGrab
 
 from enum import Enum
@@ -63,6 +65,28 @@ class ClipboardUtil:
         try:
             pyperclip.copy(text)
         except Exception as e:
+            return False, str(e)
+        return True, None
+
+    @staticmethod
+    def set_files(paths: list[str]) -> tuple[bool, any]:
+        """
+        Copy files the way Ctrl+C in Explorer does, to paste into a folder, a chat or an email.
+        :return: success, error message or None
+        """
+        names = ''.join(os.path.abspath(path) + '\0' for path in paths)
+        if not names:
+            return False, 'No files'
+        # Windows calls this DROPFILES: a header of 20 bytes, then the names in UTF-16, then an empty name.
+        data = struct.pack('<5i', 20, 0, 0, 0, 1) + (names + '\0').encode('utf-16-le')
+        try:
+            OpenClipboard()
+            try:
+                EmptyClipboard()
+                SetClipboardData(win32con.CF_HDROP, data)
+            finally:
+                CloseClipboard()
+        except Exception as e:  # Another program is using the clipboard right now.
             return False, str(e)
         return True, None
 

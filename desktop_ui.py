@@ -29,7 +29,7 @@ from webview.dom import DOMEventHandler
 from clipboard import ClipboardUtil
 from config import DEFAULT_KEY, Config
 from firewall import ensure_public_network_permission
-from hub import Hub, thumbnail
+from hub import Hub, thumbnail, web_link
 from startup import set_startup_enabled
 
 WINDOW_TITLE = 'AirDrop'
@@ -180,6 +180,9 @@ class Api:
 
     def open_item(self, item_id: str) -> bool:
         item = self._hub.get(item_id)
+        link = web_link(item['text']) if item else ''
+        if link:
+            return webbrowser.open(link)
         if item is None or not os.path.exists(item['path']):
             return False
         if _is_openable(item['path']):
@@ -195,9 +198,12 @@ class Api:
         subprocess.Popen(['explorer', '/select,', os.path.normpath(item['path'])])
         return True
 
-    def copy_item(self, item_id: str) -> bool:
-        item = self._hub.get(item_id)
-        return bool(item and item['text']) and ClipboardUtil.set_text(item['text'])[0]
+    def copy_item(self, *item_ids: str) -> bool:
+        """Put a text on the clipboard, or one or more files."""
+        items = [item for item in map(self._hub.get, item_ids) if item]
+        if items and items[0]['kind'] == 'text':
+            return ClipboardUtil.set_text(items[0]['text'])[0]
+        return ClipboardUtil.set_files([item['path'] for item in items if os.path.isfile(item['path'])])[0]
 
     def remove_item(self, item_id: str) -> None:
         self._hub.remove(item_id)

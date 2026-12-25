@@ -7,6 +7,7 @@ import base64
 import functools
 import io
 import os
+import re
 import secrets
 import shutil
 import tempfile
@@ -28,8 +29,18 @@ CLIPBOARD_DIR = os.path.join(tempfile.gettempdir(), 'AirDrop')
 IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.heic', '.heif'}
 
 
+# Without the characters no address may contain, so nothing can slip into the browser's command line.
+WEB_LINK = re.compile(r'https?://[^\s"<>\\^`{|}]+', re.IGNORECASE)
+
+
 def is_image_name(name: str) -> bool:
     return os.path.splitext(name)[1].lower() in IMAGE_EXTENSIONS
+
+
+def web_link(text: str) -> str:
+    """The address, when a text is nothing but one. Otherwise empty."""
+    text = text.strip()
+    return text if WEB_LINK.fullmatch(text) else ''
 
 
 @functools.lru_cache(maxsize=128)
