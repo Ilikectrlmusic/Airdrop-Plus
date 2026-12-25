@@ -1,6 +1,7 @@
 import ctypes
 import os
 import socket
+import subprocess
 import time
 import ipaddress
 import winreg
@@ -21,6 +22,12 @@ def avoid_duplicate_filename(save_path, filename):
         filename = f"{base_filename} ({counter}){extension}"
         counter += 1
     return filename
+
+
+def show_in_folder(path: str) -> None:
+    """Open the folder in Explorer with the file selected."""
+    # One string, because the quotes belong around the path alone. Without them a comma in the name ends it.
+    subprocess.Popen(f'explorer /select,"{os.path.normpath(path)}"')
 
 
 def is_first_copy(name: str = 'AirDrop-running') -> bool:

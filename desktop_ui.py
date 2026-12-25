@@ -30,6 +30,7 @@ from config import DEFAULT_KEY, Config
 from firewall import ensure_network_permission
 from hub import Hub, thumbnail, web_link
 from startup import set_startup_enabled
+from utils import show_in_folder
 
 WINDOW_TITLE = 'AirDrop'
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -193,7 +194,7 @@ class Api:
         item = self._hub.get(item_id)
         if item is None or not os.path.exists(item['path']):
             return False
-        subprocess.Popen(['explorer', '/select,', os.path.normpath(item['path'])])
+        show_in_folder(item['path'])
         return True
 
     def copy_item(self, *item_ids: str) -> bool:

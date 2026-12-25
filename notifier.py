@@ -1,5 +1,4 @@
 ﻿import os
-import subprocess
 import threading
 from abc import ABC, abstractmethod
 from typing import Optional
@@ -99,7 +98,7 @@ class Notifier(INotifier):
             return
 
         if os.path.exists(target_path):
-            subprocess.Popen(["explorer", "/select,", target_path])
+            utils.show_in_folder(target_path)
             return
 
         parent_dir = os.path.dirname(target_path)
