@@ -4,10 +4,12 @@ It takes the place of Windows' own notifications, which can neither copy what
 arrived nor follow a running transfer. web/popup.html draws it.
 """
 import ctypes
+import functools
 import json
 import os
 import threading
 from ctypes import wintypes
+from typing import Callable
 
 import webview
 import win32con
@@ -15,7 +17,8 @@ import win32gui
 
 from desktop_ui import Api, DesktopWindow, asset_server, is_openable
 from hub import Hub, is_image_name, web_link
-from notifier import INotifier
+from notifier import INotifier, Notifier
+from utils import is_screen_reader_on
 
 # The card itself is smaller. Around it is room for its shadow and for the hop it starts with.
 WIDTH, HEIGHT = 404, 120
@@ -73,11 +76,23 @@ def _corner(own_handle: int, width: int) -> tuple[int, int]:
     return area.right, min(ends)
 
 
+def _or_read_aloud(show: Callable[..., None]) -> Callable[..., None]:
+    """The card never takes the focus, so a screen reader would not say a word. It does read Windows' notifications."""
+    @functools.wraps(show)
+    def choose(self: 'Popup', *args, **kwargs) -> None:
+        if is_screen_reader_on():
+            getattr(self._spoken, show.__name__)(*args, **kwargs)
+        else:
+            show(self, *args, **kwargs)
+    return choose
+
+
 class Popup(INotifier):
     """Shows one card at a time. The newest replaces the one before."""
 
     def __init__(self, hub: Hub):
         self._hub = hub
+        self._spoken = Notifier()
         self._app: DesktopWindow | None = None
         self._window: webview.Window | None = None
         self._lock = threading.RLock()
@@ -87,9 +102,11 @@ class Popup(INotifier):
 
     # ---- what the rest of the app reports --------------------------------
 
+    @_or_read_aloud
     def notify(self, title: str, msg: str) -> None:
         self._show({'kind': 'message', 'title': title, 'text': msg})
 
+    @_or_read_aloud
     def show_received(self, items: tuple[dict, ...]) -> None:
         last = items[-1]
         ids = [item['id'] for item in items]
@@ -115,6 +132,7 @@ class Popup(INotifier):
             'openable': len(items) == 1 and is_openable(last['path']),
         })
 
+    @_or_read_aloud
     def show_future_files(self, folder: str | None, filename_list: list[str], to_mobile: bool) -> None:
         if to_mobile:
             self.notify('Sent to your phone', ', '.join(filename_list))

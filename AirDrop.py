@@ -21,8 +21,8 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def _choose_notifier() -> INotifier:
-    """The animated card, except where only Windows' own notifications work: without a window, or read aloud."""
-    if not config.show_icon or config.basic_notifier or utils.is_screen_reader_on():
+    """The animated card, except without a window, where only Windows' own notifications work."""
+    if not config.show_icon or config.basic_notifier:
         return create_notifier(config.basic_notifier)
     return Popup(hub)
 

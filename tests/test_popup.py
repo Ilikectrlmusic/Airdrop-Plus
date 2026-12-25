@@ -13,6 +13,10 @@ class PopupTests(unittest.TestCase):
     def setUp(self):
         self.hub = Hub()
         self.popup = Popup(self.hub)
+        self.popup._spoken = Mock()
+        read_aloud = patch('popup.is_screen_reader_on', return_value=False)
+        self.read_aloud = read_aloud.start()
+        self.addCleanup(read_aloud.stop)
 
     def file(self, name, kind='file', size=10):
         return self.hub.add('in', kind, name, path=f'C:\\Users\\me\\Downloads\\{name}', size=size)
@@ -51,6 +55,20 @@ class PopupTests(unittest.TestCase):
         self.shown(self.file('b.mov'))
         show_receiving()
         self.assertEqual(self.popup._card['kind'], 'files')
+
+    def test_screen_readers_get_the_notifications_they_can_read(self):
+        items = (self.file('bill.pdf'),)
+        self.read_aloud.return_value = True
+        self.popup.notify('Title', 'words')
+        self.popup.show_received(items)
+        self.popup.show_future_files('C:\\', ['a.mov'], to_mobile=False)
+        self.assertEqual([(name, args) for name, args, _ in self.popup._spoken.mock_calls], [
+            ('notify', ('Title', 'words')), ('show_received', (items,)), ('show_future_files', ('C:\\', ['a.mov']))])
+        self.assertIsNone(self.popup._card)
+
+        self.read_aloud.return_value = False
+        self.popup.notify('Title', 'words')
+        self.assertEqual(self.popup._card['title'], 'Title')
 
     def test_window(self):
         self.popup._window = Mock()

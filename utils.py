@@ -3,6 +3,7 @@ import os
 import socket
 import time
 import ipaddress
+import winreg
 
 import psutil
 import imghdr
@@ -43,7 +44,14 @@ def is_image_file(file_path):
 def is_screen_reader_on() -> bool:
     found = ctypes.c_int()
     ctypes.windll.user32.SystemParametersInfoW(0x0046, 0, ctypes.byref(found), 0)  # SPI_GETSCREENREADER
-    return bool(found.value)
+    if found.value:
+        return True
+    # Windows' own Narrator does not set that flag, but leaves a note of its own.
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Narrator\NoRoam') as narrator:
+            return bool(winreg.QueryValueEx(narrator, 'RunningState')[0])
+    except OSError:
+        return False
 
 
 def _is_valid_ipv4(ip: str) -> bool:
