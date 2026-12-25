@@ -145,12 +145,22 @@ function renderTags() {
 function renderAlert() {
   const alert = $('#alert');
   const down = app.network?.server_error;
-  const kind = down ? 'down' : app.settings.weak_key ? 'weak' : '';
+  // The setup asks for permission itself.
+  const blocked = app.network?.blocked && !['welcome', 'setup'].includes(app.mode);
+  const kind = down ? 'down' : blocked ? 'blocked' : app.settings.weak_key ? 'weak' : '';
   if (alert.dataset.kind === kind) return;
   alert.dataset.kind = kind;
   alert.hidden = !kind;
   if (down) alert.replaceChildren(t('serverDown', { port: app.network.port }), link(t('changePort'), () => openSettings(app)));
+  else if (blocked) alert.replaceChildren(t('blocked'), link(t('allow'), letPhonesIn));
   else if (kind) alert.replaceChildren(t('weakKey'), link(t('replaceKey'), () => openSettings(app, { askKey: true })));
+}
+
+async function letPhonesIn({ currentTarget: allow }) {
+  allow.disabled = true;
+  const result = await app.api.allow_network();
+  allow.disabled = false;
+  notify(result.ok ? '' : result.detail);
 }
 
 function renderChrome() {

@@ -34,7 +34,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_exe.ps1 -CleanOutput
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 ```
 
-AirDrop is then on the desktop, in the Start menu and under Settings > Apps > Installed apps, and it starts with Windows. When Windows asks whether AirDrop may use the network, choose Allow, or the iPhone cannot reach it.
+AirDrop is then on the desktop, in the Start menu and under Settings > Apps > Installed apps, and it starts with Windows. When Windows asks whether AirDrop may use the network, choose Allow, or the iPhone cannot reach it. If you chose Cancel, AirDrop says that Windows blocks your phone and has a button that lifts the block.
 
 To update, run the last two lines again. The key, the device code and the paired phone stay. Uninstalling from Installed apps leaves the settings in `%APPDATA%\AirDrop`.
 
@@ -103,7 +103,7 @@ The folder, startup options, key and port are in Settings; the rest is only in t
 
 - The key travels over plain HTTP. Use networks you trust, as anyone able to watch the traffic can read it.
 - The pairing code contains the key. Create a new key in Settings if someone else has scanned it. Phones then have to pair again.
-- "Allow phones on public networks" adds a Windows Firewall rule for the program that runs the app. From source that program is `python.exe` itself, so use the packaged app on public Wi-Fi.
+- "Allow phones through Windows Firewall" switches off the rules that block AirDrop and adds one that lets phones in, on every network. The rule belongs to the program that runs the app. From source that program is `python.exe` itself, so use the packaged app on public Wi-Fi.
 - The phone can only download what the PC offered: files you added in the window or copied to the clipboard.
 
 ## API

@@ -17,7 +17,6 @@ import webbrowser
 from typing import Callable
 
 import flask
-import psutil
 import segno
 import webview
 import win32con
@@ -28,7 +27,7 @@ from webview.dom import DOMEventHandler
 
 from clipboard import ClipboardUtil
 from config import DEFAULT_KEY, Config
-from firewall import ensure_public_network_permission
+from firewall import ensure_network_permission
 from hub import Hub, thumbnail, web_link
 from startup import set_startup_enabled
 
@@ -257,10 +256,8 @@ class Api:
         return self.save({'key': Config.new_key()})
 
     def allow_network(self) -> dict:
-        """Ask Windows (UAC) to let phones reach this app on public networks."""
         try:
-            # In a virtualenv sys.executable is only a launcher; the firewall sees the real process.
-            ensure_public_network_permission(psutil.Process().exe())
+            ensure_network_permission(self._network()['port'])
         except Exception as e:
             return {'ok': False, 'detail': str(e)}
         return {'ok': True}

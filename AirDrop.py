@@ -7,7 +7,7 @@ import urllib.request
 
 from config import Config, own_copy
 from desktop_ui import Api, DesktopWindow, bring_to_front, running_window, tray_icon
-from firewall import configure_public_network_permission
+from firewall import configure_network_permission, is_blocked
 from hub import Hub, clear_clipboard_images
 import utils
 from mdns import MdnsAdvertiser
@@ -30,7 +30,7 @@ def _handle_elevated_task_mode():
         if task_name == TASK_CONFIGURE_FIREWALL:
             if len(sys.argv) != 4:
                 raise ValueError("Invalid arguments for elevated firewall setup.")
-            configure_public_network_permission(sys.argv[3])
+            configure_network_permission(sys.argv[3])
             sys.exit(0)
 
         raise ValueError(f"Unknown elevated task: {task_name}")
@@ -128,7 +128,16 @@ def _is_http_server_healthy(timeout_seconds: float = 2.0) -> bool:
         return False
 
 
-def _recovery_monitor(initial_signature: tuple[str, ...]):
+def _warn_if_blocked(known: bool = False) -> bool:
+    """Neither the phone nor Windows says why nothing arrives, so AirDrop has to."""
+    blocked = is_blocked(LISTEN_PORT)
+    # On the first start the setup asks for permission anyway.
+    if blocked and not known and not config.is_first_run:
+        notifier.notify('Windows blocks your phone', 'Open AirDrop and click Allow.')
+    return blocked
+
+
+def _recovery_monitor(initial_signature: tuple[str, ...], blocked: bool):
     check_interval = 8.0
     force_refresh_seconds = 60.0
     last_tick = time.monotonic()
@@ -140,6 +149,7 @@ def _recovery_monitor(initial_signature: tuple[str, ...]):
         now = time.monotonic()
         woke_from_sleep = (now - last_tick) > (check_interval * 3)
         last_tick = now
+        blocked = _warn_if_blocked(blocked)
 
         current_signature = utils.get_network_signature()
         if not current_signature:
@@ -171,13 +181,13 @@ def _recovery_monitor(initial_signature: tuple[str, ...]):
             failed_health_checks = 0
 
 
-def _start_recovery_monitor(initial_signature: tuple[str, ...]):
+def _start_recovery_monitor(initial_signature: tuple[str, ...], blocked: bool):
     global recovery_thread
     if recovery_thread is not None and recovery_thread.is_alive():
         return
 
     recovery_thread = threading.Thread(
-        target=lambda: _recovery_monitor(initial_signature),
+        target=lambda: _recovery_monitor(initial_signature, blocked),
         name='AirDrop-RecoveryMonitor',
         daemon=True,
     )
@@ -186,7 +196,8 @@ def _start_recovery_monitor(initial_signature: tuple[str, ...]):
 
 def run_ui():
     """Tray icon plus window. Blocks until the user exits from the tray."""
-    api = Api(config, hub, os.path.abspath(__file__), lambda: network)
+    api = Api(
+        config, hub, os.path.abspath(__file__), lambda: {**network, 'blocked': is_blocked(LISTEN_PORT)})
     window = DesktopWindow(api, hidden=BACKGROUND_FLAG in sys.argv)
     if isinstance(notifier, Popup):
         notifier.open(api, window)
@@ -240,10 +251,11 @@ def start_server():
         local_ip, mdns_error = _refresh_mdns(preferred_ip)
         if not network_signature:
             network_signature = (local_ip,)
-        _start_recovery_monitor(network_signature)
+        blocked = _warn_if_blocked()
+        _start_recovery_monitor(network_signature, blocked)
 
         # Bad news came with a notification of its own, which this one must not cover.
-        if config.startup_notify and folder_found and network['server_error'] is None:
+        if config.startup_notify and folder_found and not blocked and network['server_error'] is None:
             host = local_ip if mdns_error else f'{config.device_id}.local'
             notifier.notify(
                 'AirDrop is ready', f'Phones reach it at http://{host}:{LISTEN_PORT}. Files go to {config.save_path}.')

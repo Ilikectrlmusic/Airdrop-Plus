@@ -34,15 +34,6 @@ class SHELLEXECUTEINFOW(ctypes.Structure):
     ]
 
 
-def is_windows_admin() -> bool:
-    if os.name != "nt":
-        return False
-    try:
-        return bool(ctypes.windll.shell32.IsUserAnAdmin())
-    except Exception:
-        return False
-
-
 def _get_python_launcher() -> str:
     if getattr(sys, "frozen", False):
         return sys.executable

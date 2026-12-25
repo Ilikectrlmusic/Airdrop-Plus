@@ -1,10 +1,56 @@
+"""Windows Firewall: whether it keeps phones out, and letting them in."""
+import logging
 import os
 import subprocess
+import time
+from functools import lru_cache
 
-from win_elevate import TASK_CONFIGURE_FIREWALL, is_windows_admin, run_elevated_task
+import psutil
+import pythoncom
+import win32com.client
 
-RULE_INBOUND = "AirDrop Public Inbound"
-RULE_OUTBOUND = "AirDrop Public Outbound"
+from win_elevate import TASK_CONFIGURE_FIREWALL, run_elevated_task
+
+RULE_INBOUND = "AirDrop Inbound"
+RULE_OUTBOUND = "AirDrop Outbound"
+# In a virtualenv sys.executable is only a launcher; the firewall sees the real process.
+PROGRAM = psutil.Process().exe()
+SECONDS_BETWEEN_QUESTIONS = 5
+# Values of the Windows Firewall API.
+ANY_IP, TCP = 2, 6
+INBOUND, BLOCK = 1, 0
+
+
+@lru_cache(maxsize=1)
+def _ask_windows(port: int, _moment: int) -> bool:
+    pythoncom.CoInitialize()
+    try:
+        allowed, _ = win32com.client.Dispatch("HNetCfg.FwMgr").IsPortAllowed(PROGRAM, ANY_IP, port, "", TCP)
+        return not allowed
+    except pythoncom.com_error:
+        # Without its firewall service Windows blocks nothing either.
+        logging.debug("Windows Firewall did not answer", exc_info=True)
+        return False
+    finally:
+        pythoncom.CoUninitialize()
+
+
+def is_blocked(port: int) -> bool:
+    """Whether a rule keeps phones out.
+
+    Windows adds such a rule when its own question is cancelled, and then never asks again.
+    The window wants to know several times a second, so the answer is kept for a few seconds.
+    """
+    return _ask_windows(port, int(time.monotonic() // SECONDS_BETWEEN_QUESTIONS))
+
+
+def _blocks(program_path: str) -> list:
+    program = os.path.normcase(program_path)
+    return [
+        rule for rule in win32com.client.Dispatch("HNetCfg.FwPolicy2").Rules
+        if rule.Action == BLOCK and rule.Direction == INBOUND
+        and os.path.normcase(rule.ApplicationName or "") == program
+    ]
 
 
 def _run_netsh(arguments: list[str], check: bool = False):
@@ -31,69 +77,34 @@ def _run_netsh(arguments: list[str], check: bool = False):
     return completed
 
 
-def configure_public_network_permission(program_path: str):
-    if os.name != "nt":
-        return
-
+def configure_network_permission(program_path: str):
+    """Runs with administrator rights, in a process of its own."""
     app_path = os.path.abspath(program_path or "")
     if app_path == "" or not os.path.exists(app_path):
         raise FileNotFoundError(f"Program not found: {app_path}")
 
-    _run_netsh(
-        ["advfirewall", "firewall", "delete", "rule", f"name={RULE_INBOUND}", f"program={app_path}"],
-        check=False,
-    )
-    _run_netsh(
-        ["advfirewall", "firewall", "delete", "rule", f"name={RULE_OUTBOUND}", f"program={app_path}"],
-        check=False,
-    )
+    # A block beats every permission.
+    for rule in _blocks(app_path):
+        rule.Enabled = False
 
-    _run_netsh(
-        [
-            "advfirewall",
-            "firewall",
-            "add",
-            "rule",
-            f"name={RULE_INBOUND}",
-            "dir=in",
-            "action=allow",
-            f"program={app_path}",
-            "profile=public",
-            "enable=yes",
-        ],
-        check=True,
-    )
-    _run_netsh(
-        [
-            "advfirewall",
-            "firewall",
-            "add",
-            "rule",
-            f"name={RULE_OUTBOUND}",
-            "dir=out",
-            "action=allow",
-            f"program={app_path}",
-            "profile=public",
-            "enable=yes",
-        ],
-        check=True,
-    )
+    for name, direction in ((RULE_INBOUND, "in"), (RULE_OUTBOUND, "out")):
+        _run_netsh(["advfirewall", "firewall", "delete", "rule", f"name={name}", f"program={app_path}"])
+        _run_netsh(
+            ["advfirewall", "firewall", "add", "rule", f"name={name}", f"dir={direction}", "action=allow",
+             f"program={app_path}", "profile=any", "enable=yes"],
+            check=True,
+        )
 
 
-def ensure_public_network_permission(program_path: str):
-    if os.name != "nt":
-        return
-
-    app_path = os.path.abspath(program_path or "")
-    if app_path == "" or not os.path.exists(app_path):
-        raise FileNotFoundError(f"Program not found: {app_path}")
-
-    if is_windows_admin():
-        configure_public_network_permission(app_path)
-        return
-
-    exit_code = run_elevated_task(TASK_CONFIGURE_FIREWALL, app_path)
+def ensure_network_permission(port: int):
+    """Windows asks the user first (UAC)."""
+    exit_code = run_elevated_task(TASK_CONFIGURE_FIREWALL, PROGRAM)
     if exit_code != 0:
+        raise PermissionError(f"Windows did not change its firewall (exit code {exit_code}).")
+
+    _ask_windows.cache_clear()
+    if is_blocked(port):
         raise PermissionError(
-            f"Failed to request public network access with administrator rights (exit code {exit_code})."
+            "Windows still blocks AirDrop. Open Windows Security, Firewall & network protection, "
+            "Allow an app through firewall, and tick AirDrop."
         )
