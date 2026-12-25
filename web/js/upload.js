@@ -7,13 +7,20 @@ const triedLast = new WeakSet();
 
 export const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
+/** Ends a request that takes too long. AbortSignal.timeout does the same, but only since iOS 16. */
+export function timeLimit(ms) {
+  const limit = new AbortController();
+  setTimeout(() => limit.abort(), ms);
+  return limit.signal;
+}
+
 const failed = (status) => Object.assign(new Error(status ? String(status) : 'network'), { status });
 
 /** Name, size and date tell the PC which file this is, so it goes on where it stopped, even after a reload. */
 const address = (file, more = {}) => `/api/upload?${new URLSearchParams({ name: file.name, size: file.size, modified: file.lastModified, ...more })}`;
 
 async function whatArrived(file, headers) {
-  const response = await fetch(address(file), { headers, signal: AbortSignal.timeout(ANSWER_MS) });
+  const response = await fetch(address(file), { headers, signal: timeLimit(ANSWER_MS) });
   if (!response.ok) throw failed(response.status);
   return (await response.json()).data;
 }

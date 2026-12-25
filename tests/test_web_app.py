@@ -342,6 +342,10 @@ class WebAppTests(unittest.TestCase):
         copy.assert_called_once_with('hello')
         self.assertEqual(os.listdir(self.dir.name), ['a.pdf'])
 
+    def test_phone_page_needs_nothing_that_safari_15_lacks(self):
+        for path in Path('web/js').glob('*.js'):
+            self.assertNotRegex(path.read_text(encoding='utf-8'), r'signal: AbortSignal\.|\(\?<[!=]', path.name)
+
     def test_log_says_how_long_the_phone_took_to_open_the_page(self):
         with self.assertLogs('airdrop') as log:
             self.client.get('/api/state?opened=180,3,0,0,5030,5010,0', headers=KEY)

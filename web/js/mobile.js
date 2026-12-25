@@ -4,7 +4,7 @@ import { allowSleep, prepareAwake, stayAwake } from './awake.js';
 import { drawStartPicture, openingTimes } from './opening.js';
 import { openSetup } from './shortcut.js';
 import { Thread } from './thread.js';
-import { forget, pause, timeLeft, upload } from './upload.js';
+import { forget, pause, timeLeft, timeLimit, upload } from './upload.js';
 
 const POLL_MS = 2000;
 const TIMEOUT_MS = 4000;
@@ -50,7 +50,7 @@ function headers(key = app.key) {
 }
 
 function request(path, options = {}, key) {
-  return fetch(path, { ...options, headers: { ...headers(key), ...options.headers }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  return fetch(path, { ...options, headers: { ...headers(key), ...options.headers }, signal: timeLimit(TIMEOUT_MS) });
 }
 
 function setLink(link) {
@@ -68,7 +68,7 @@ function setLink(link) {
 const installed = navigator.standalone === true;
 const isApple = 'standalone' in navigator;
 const at = (host) => `http://${host}:${location.port}`;
-const answers = (host) => fetch(`${at(host)}/device/info`, { mode: 'no-cors', signal: AbortSignal.timeout(TIMEOUT_MS) }).then(() => true, () => false);
+const answers = (host) => fetch(`${at(host)}/device/info`, { mode: 'no-cors', signal: timeLimit(TIMEOUT_MS) }).then(() => true, () => false);
 async function findOutside([number, name]) {
   if (location.hostname !== number) return at(number);
   // Some networks do not pass on names, which is why this page uses the number.
