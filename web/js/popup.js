@@ -11,6 +11,7 @@ const api = () => window.pywebview.api;
 
 let shown = null; // the card on screen, or the one about to be
 let timer = 0;
+let pointed = false; // someone moved the pointer onto the card. One that only rests in the corner does not count.
 
 // ---- what each kind of card says and does ----------------------------------
 
@@ -56,14 +57,17 @@ function say(title, note) {
 
 function draw(c) {
   const kind = URL.canParse(c.link) ? 'link' : c.kind;
-  const { title, note, pictures = [], copy: copies, open, main = () => visit(open) } = KINDS[kind](c);
+  const { title, note, pictures = [], copy: copies, open, main = visit } = KINDS[kind](c);
+  // Every button belongs to its own card, as the next one can arrive while this one is still in sight.
+  const act = () => main(c, open);
   card.dataset.kind = kind;
   say(title, note);
-  $('#main').onclick = main;
+  $('#main').onclick = act;
+  $('#close').onclick = () => leave(c);
   $('#pictures').replaceChildren(...pictures);
   $('#tools').replaceChildren(...inOrder([
-    open && h('button', { class: 'tool', title: t(open), 'aria-label': t(open), onclick: main }, icon(open === 'open' ? 'open' : 'folder')),
-    copies && h('button', { class: 'btn primary', id: 'copy', onclick: copy }, t('copy')),
+    open && h('button', { class: 'tool', title: t(open), 'aria-label': t(open), onclick: act }, icon(open === 'open' ? 'open' : 'folder')),
+    copies && h('button', { class: 'btn primary', id: 'copy', onclick: () => copy(c) }, t('copy')),
   ].filter(Boolean)));
 }
 
@@ -75,11 +79,11 @@ window.showCard = async (c) => {
   const open = shown && card.classList.contains('in');
   shown = c;
   clearTimeout(timer);
-  c.thumbs = (await Promise.all((c.images ?? []).map((id) => api().thumb(id)))).filter(Boolean);
+  c.thumbs = (await Promise.all((c.images ?? []).map((id) => api().thumb(id).catch(() => '')))).filter(Boolean);
   if (shown !== c) return;
   card.style.setProperty('--wait', open ? '0s' : '.5s');
   card.style.setProperty('--progress', c.kind === 'receiving' ? 0 : 1);
-  if (!open) card.className = 'card';
+  if (!open) { card.className = 'card'; pointed = false; }
   draw(c);
   if (open) bump(card, 0, -10);
   else {
@@ -88,16 +92,16 @@ window.showCard = async (c) => {
     card.classList.add('in');
   }
   if (c.kind === 'receiving') follow(c, { done: 0, part: 0 }, performance.now());
-  else stay();
+  else stay(c);
 };
 
-function stay(ms = shown.stay * 1000) {
+function stay(c, ms = c.stay * 1000) {
   clearTimeout(timer);
-  timer = setTimeout(() => (card.matches(':hover') ? stay(1500) : leave()), ms);
+  timer = setTimeout(() => (pointed ? stay(c, 1500) : leave(c)), ms);
 }
 
-async function leave() {
-  const c = shown;
+async function leave(c) {
+  if (shown !== c) return;
   clearTimeout(timer);
   card.classList.replace('in', 'out');
   await Promise.all(card.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
@@ -119,7 +123,7 @@ async function follow(c, last, seen) {
     if (span.textContent !== note) span.textContent = note;
   } else if (performance.now() - seen > STOPPED_MS) {
     say(t('stopped'), t('stoppedNote', { done: last.done, total: c.total }));
-    return stay();
+    return stay(c);
   }
   timer = setTimeout(() => follow(c, now ?? last, now ? performance.now() : seen), FOLLOW_MS);
 }
@@ -127,30 +131,35 @@ async function follow(c, last, seen) {
 // ---- actions ---------------------------------------------------------------
 
 /** Answer a click in the second line. */
-function answer(text, ms) {
+function answer(c, text, ms) {
   $('#main span').replaceWith(h('span', {}, text));
-  stay(ms);
+  stay(c, ms);
 }
 
-async function copy() {
-  if (!(await api().copy_item(...shown.ids))) return answer(t('copyFailed'));
+async function copy(c) {
+  const copied = await api().copy_item(...c.ids);
+  if (shown !== c) return;
+  if (!copied) return answer(c, t('copyFailed'));
   $('#copy').classList.add('done');
   $('#copy').replaceChildren(icon('check'));
-  answer(t('copied'), STAY_AFTER_COPY_MS);
+  answer(c, t('copied'), STAY_AFTER_COPY_MS);
 }
 
 /** 'open' starts the default app, 'reveal' shows the file in its folder. */
-async function visit(how) {
-  if (await api()[`${how}_item`](shown.ids.at(-1))) leave();
-  else answer(t('missing'));
+async function visit(c, how) {
+  const found = await api()[`${how}_item`](c.ids.at(-1));
+  if (found) leave(c);
+  else if (shown === c) answer(c, t('missing'));
 }
 
-function openApp() {
+function openApp(c) {
   api().open_app();
-  leave();
+  leave(c);
 }
+
+card.addEventListener('pointermove', (e) => { if (e.movementX || e.movementY) pointed = true; });
+card.addEventListener('pointerleave', () => { pointed = false; });
 
 $('#packet').append(icon('down'));
 $('#close').append(icon('close'));
 $('#close').setAttribute('aria-label', t('close'));
-$('#close').addEventListener('click', leave);
