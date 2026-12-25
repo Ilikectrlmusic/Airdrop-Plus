@@ -1,65 +1,53 @@
 <p align="center">
-  <img src="static/icon.svg" width="128" height="128" alt="AirDrop icon" />
+  <img src="static/icon.svg" width="112" height="112" alt="AirDrop for Windows icon, a blue PC and a red phone made of glass" />
 </p>
 
-<h1 align="center">AirDrop</h1>
+<h1 align="center">AirDrop for Windows and iPhone</h1>
 
-<p align="center">Send photos, files and copied text between an iPhone and a Windows PC over your own Wi-Fi.</p>
+<p align="center">Send photos, files and copied text between an iPhone and a Windows PC over your own Wi-Fi.<br />Free and open source. No cable, no cloud, no app on the phone.</p>
 
-## Features
+<p align="center">
+  <a href="https://github.com/vinitgirdhar/Airdrop/releases/latest/download/AirDrop-Setup.exe"><b>Download for Windows</b></a> &nbsp;·&nbsp; <a href="https://airdrop-for-windows.vercel.app">See it in motion</a>
+</p>
 
-- **Nothing to install on the phone.** Scan the code in the PC window and the phone web app opens in Safari, already paired.
-- **Any file type, both ways.** Files arrive byte for byte with their original name. Folders have to be zipped first.
-- **Drag files onto the PC window** and they show up on the phone. The clipboard goes over with one button.
-- **Notifications you can use.** A small card shows what arrived. One click copies it, ready to paste, another opens it.
-- **Optional iOS Shortcut** for sending from the share sheet or with a double back tap.
-- **Stays local.** The two devices talk to each other directly, and every request needs your key.
-- Light and dark themes. Motion is reduced when the system asks for it.
+<p align="center">
+  <a href="https://airdrop-for-windows.vercel.app"><img src="site/demo.webp" width="820" alt="A photo flies from an iPhone to a Windows PC and lands as a notification with a Copy button" /></a>
+</p>
 
-## Requirements
+An independent project, not made by, connected with or approved by Apple. AirDrop and iPhone are trademarks of Apple Inc.
 
-- Windows 10 or 11
-- [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (already part of Windows 11)
-- Both devices on the same Wi-Fi, or the PC connected to the iPhone hotspot
-- Bonjour Print Services for Windows, so the phone can find `<device_id>.local`. Without it, choose "Not loading? Use the IP address" under the code.
-- Python 3.10 or newer, only to run from source
+## What it does
 
-## Install
+- **iPhone to PC and back.** Photos, videos, documents, zips: any file type, byte for byte, with its own name. Zip folders first.
+- **Copy on the iPhone, paste on Windows.** Text you send lands on the clipboard. One button sends the PC's clipboard to the phone.
+- **Notifications you can use.** A small card shows what arrived. One click copies it, another opens it.
+- **Nothing to install on the phone.** Scan the code in the PC window and Safari opens, already paired. It stays paired.
+- **Drag files onto the PC window** and they show up on the phone.
+- **Optional iOS Shortcut** for the share sheet or a double back tap.
+- **Stays local.** The two devices talk to each other directly, and a key guards your files and clipboard.
+- Light and dark. Motion is reduced when the system asks for it.
 
-There is no download yet, so build the app once and install it. This needs Python and no administrator:
+## How do I send files from an iPhone to a Windows PC?
 
-```powershell
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-powershell -ExecutionPolicy Bypass -File .\scripts\build_exe.ps1 -CleanOutput
-powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
-```
+1. [Download AirDrop-Setup.exe](https://github.com/vinitgirdhar/Airdrop/releases/latest/download/AirDrop-Setup.exe) and open it. It needs Windows 10 or 11 (64-bit) and no administrator.
+2. The file is not signed yet, so Windows may say that it does not know the publisher. Choose **More info**, then **Run anyway**.
+3. Start AirDrop. When Windows asks whether it may use the network, choose **Allow**, or the iPhone cannot reach it. If you chose Cancel, AirDrop says that Windows blocks your phone and has a button that lifts the block.
+4. Point the iPhone camera at the code in the window and open the link.
+5. Pick photos or files on that page. They land in your Downloads folder.
 
-AirDrop is then on the desktop, in the Start menu and under Settings > Apps > Installed apps, and it starts with Windows. When Windows asks whether AirDrop may use the network, choose Allow, or the iPhone cannot reach it. If you chose Cancel, AirDrop says that Windows blocks your phone and has a button that lifts the block.
+In Safari, choose Share, then Add to Home Screen, and it opens like an app. Both devices have to be on the same Wi-Fi, or the PC on the hotspot of the iPhone. If the page does not load, choose "Not loading? Use the IP address" under the code.
 
-To update, run the last two lines again. The key, the device code and the paired phone stay. An icon on the Home Screen keeps its old picture and name until you remove it and add it again. Uninstalling from Installed apps leaves the settings in `%APPDATA%\AirDrop`.
+AirDrop starts with Windows and waits in the tray. To update, run the newest setup file. The key, the device code and the paired phone stay. Uninstalling leaves the settings in `%APPDATA%\AirDrop`.
 
-## Run from source
+## Questions
 
-```powershell
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python AirDrop.py
-```
+**Does Apple's AirDrop work with Windows?** Apple's own AirDrop has no Windows version. This is a separate app with the same idea, for an iPhone on one side and a Windows PC on the other. It does not speak Apple's protocol, so the PC does not show up in the AirDrop list of the share sheet. The optional Shortcut fills that place.
 
-Closing the window keeps the app receiving in the tray. Start it again, or click the tray icon, to bring the window back. `--background` starts it in the tray.
+**Does it need the internet?** Only to download. Transfers stay on your Wi-Fi.
 
-Run the tests with:
+**Is it private?** Nothing passes through a server on the internet. The connection itself is not encrypted, so use it on networks you trust. More under [Security](#security).
 
-```powershell
-.venv\Scripts\python -m unittest discover -s tests
-```
-
-## Connect the iPhone
-
-1. Open AirDrop on the PC and follow the short setup.
-2. Point the iPhone camera at the code and open the link.
-3. Optional: in Safari, choose Share, then Add to Home Screen.
+**When does something else fit better?** [LocalSend](https://localsend.org) covers more systems and encrypts transfers, with an app on every device. [PairDrop](https://pairdrop.net) needs no installation at all, with its page open on both sides. AirDrop is for one iPhone and one PC that should simply stay connected, with a PC that receives in the background and puts text straight on the clipboard.
 
 ### What happens to what you send
 
@@ -87,6 +75,36 @@ The Shortcut asks for the device code, port and key. All three are shown in the 
 | --- | --- |
 | ![Add to Home Screen](static/Home_screen.GIF) | ![Set up double back tap](static/Double_tap.GIF) |
 
+## Build it yourself
+
+This needs Python 3.10 or newer and no administrator:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+```
+
+Run it from source, or build and install it for your account:
+
+```powershell
+.venv\Scripts\python AirDrop.py
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build_exe.ps1 -CleanOutput
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+```
+
+Closing the window keeps the app receiving in the tray. Start it again, or click the tray icon, to bring the window back. `--background` starts it in the tray.
+
+Run the tests with:
+
+```powershell
+.venv\Scripts\python -m unittest discover -s tests
+```
+
+GitHub builds the setup file with [Inno Setup](https://jrsoftware.org/isinfo.php) and tries it on a clean Windows with every push. Pushing a tag named after the version in `config/config.ini` publishes it as a release. The website is the folder `site`, plain HTML without a build.
+
 ## Configuration
 
 The folder, startup options, key and port are in Settings; the rest is only in the file. The file is `%APPDATA%\AirDrop\config.ini`, so updates keep it, or `config/config.local.ini` when run from source (ignored by git). Both are created on first start. Restart after editing it by hand.
@@ -111,7 +129,7 @@ The folder, startup options, key and port are in Settings; the rest is only in t
 
 ## API
 
-Send the key in the `Authorization` header. The Shortcut routes also need `ShortcutVersion`, the lowest app version the Shortcut works with. App 1.7 accepts 1.5, 1.6 and 1.7.
+Send the key in the `Authorization` header. The Shortcut routes also need `ShortcutVersion`, the lowest app version the Shortcut works with. App 2.0 accepts every version up to 2.0.
 
 ### Shortcut routes
 
@@ -135,14 +153,6 @@ Send the key in the `Authorization` header. The Shortcut routes also need `Short
 | `POST /api/items/<id>/saved` | Mark an item as saved |
 | `POST /api/upload/stopped` | Tell the PC that an upload was cancelled |
 | `GET /dl/<id>`, `GET /dl/<id>/thumb` | Download or preview an item. The long random id is the permission. |
-
-## Setup file for other PCs
-
-`install.ps1` covers the PC you build on. For a single setup file with Bonjour included, build the app, install Inno Setup into `installer\InnoSetup`, put `Bonjour64.msi` into `installer\`, then run:
-
-```powershell
-.\installer\InnoSetup\ISCC.exe .\installer\AirDropInstaller.iss
-```
 
 ## License
 
