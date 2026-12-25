@@ -109,7 +109,7 @@ class WebAppTests(unittest.TestCase):
 
     def test_web_upload_keeps_text_files_as_files(self):
         self.client.post('/file/send/list', data={'file_list': 'n.csv'}, headers=KEY)
-        self.assertEqual(self.hub.snapshot()['incoming'], {'total': 1, 'done': 0})
+        self.assertEqual(self.hub.snapshot()['incoming'], {'total': 1, 'done': 0, 'part': 0.0})
         r = self.client.post('/file/send', headers=KEY, data={'as_file': '1', 'file': (io.BytesIO(b'a,b'), 'n.csv')})
         self.assertEqual(r.status_code, 200)
         self.assertTrue(os.path.exists(os.path.join(self.dir.name, 'n.csv')))
@@ -172,6 +172,30 @@ class WebAppTests(unittest.TestCase):
             with self.subTest(framing):
                 self.assertIn(b'400', answer('wrong', framing))
                 self.assertEqual(answer('test', framing), b'waiting for the body')
+
+    def test_progress_follows_the_bytes_of_an_upload(self):
+        listener = self.server.listen('127.0.0.1', 0)
+        self.addCleanup(listener.close)
+        threading.Thread(target=listener.run, daemon=True).start()
+        self.client.post('/file/send/list', data={'file_list': 'a.mov\nb.mov'}, headers=KEY)
+
+        def start_upload(key, length, data):
+            conn = socket.create_connection(('127.0.0.1', listener.effective_port), timeout=5)
+            self.addCleanup(conn.close)
+            conn.sendall(f'POST /file/send HTTP/1.1\r\nHost: x\r\nAuthorization: {key}\r\n'
+                         f'Content-Length: {length}\r\n\r\n'.encode() + data)
+            return conn
+
+        start_upload('test', 1000, b'x' * 250)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not self.hub.snapshot()['incoming']['part']:
+            time.sleep(0.01)
+        self.assertEqual(self.hub.snapshot()['incoming'], {'total': 2, 'done': 0, 'part': 0.25})
+
+        # The next file starts from zero, and uploads without the key do not count.
+        self.hub.step_incoming()
+        self.assertIn(b'401', start_upload('wrong', 3, b'abc').recv(200).split(b'\r\n')[0])
+        self.assertEqual(self.hub.snapshot()['incoming'], {'total': 2, 'done': 1, 'part': 0.0})
 
     def test_a_port_in_use_is_reported(self):
         with socket.socket() as taken:

@@ -148,16 +148,21 @@ class Server:
 
     def listen(self, host: str, port: int):
         """Open the port and return the server to run(). Raises OSError when the port is taken."""
-        server_config, limit = self.config, self.MAX_BODY_WITHOUT_KEY
+        server_config, hub, limit = self.config, self.hub, self.MAX_BODY_WITHOUT_KEY
 
         class Parser(HTTPRequestParser):
             def parse_header(self, header_plus):
                 # Waitress stores the whole body on disk before the app sees the request,
                 # so large uploads have to prove the key while only the headers are in.
                 super().parse_header(header_plus)
-                too_large = self.chunked or self.content_length > limit
-                if too_large and not key_matches(self.headers.get('AUTHORIZATION'), server_config.key):
+                if key_matches(self.headers.get('AUTHORIZATION'), server_config.key):
+                    if self.path == '/file/send':
+                        hub.follow_upload(self.progress)
+                elif self.chunked or self.content_length > limit:
                     raise ParsingError('Key mismatch')
+
+            def progress(self) -> float:
+                return min(1.0, self.body_bytes_received / self.content_length) if self.content_length else 0.0
 
         class Channel(HTTPChannel):
             parser_class = Parser

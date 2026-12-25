@@ -13,6 +13,7 @@ import shutil
 import tempfile
 import threading
 import time
+from typing import Callable
 
 from PIL import Image, ImageOps
 
@@ -85,6 +86,7 @@ class Hub:
         self._offered: frozenset[str] = frozenset()
         self._phone: dict | None = None
         self._incoming: dict | None = None
+        self._upload: Callable[[], float] | None = None
         # Starts from the clock so a phone never mistakes a restarted server for "nothing changed".
         self.rev = int(time.time() * 1000)
 
@@ -190,6 +192,10 @@ class Hub:
 
     # ---- phone -> PC progress -----------------------------------------
 
+    def follow_upload(self, progress: Callable[[], float]) -> None:
+        """A file starts to arrive. `progress` tells how much of it is here, from 0 to 1."""
+        self._upload = progress
+
     def begin_incoming(self, total: int) -> None:
         with self._lock:
             self._incoming = {'total': total, 'done': 0, 'at': time.monotonic()}
@@ -202,6 +208,7 @@ class Hub:
 
     def step_incoming(self) -> None:
         with self._lock:
+            self._upload = None
             if self._incoming is None:
                 return
             done = self._incoming['done'] + 1
@@ -227,11 +234,15 @@ class Hub:
         with self._lock:
             if self._incoming and not self._still_incoming(now):
                 self._incoming = None
-            incoming, phone = self._incoming, self._phone
+            incoming, phone, upload = self._incoming, self._phone, self._upload
             return {
                 'rev': self.rev,
                 'items': list(self._items),
-                'incoming': incoming and {'total': incoming['total'], 'done': incoming['done']},
+                'incoming': incoming and {
+                    'total': incoming['total'],
+                    'done': incoming['done'],
+                    'part': upload() if upload else 0.0,
+                },
                 'phone': phone and {
                     'name': phone['name'],
                     'online': incoming is not None or now - phone['at'] < ONLINE_SECONDS,
