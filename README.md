@@ -11,6 +11,7 @@
 - **Nothing to install on the phone.** Scan the code in the PC window and the phone web app opens in Safari, already paired.
 - **Any file type, both ways.** Files arrive byte for byte with their original name. Folders have to be zipped first.
 - **Drag files onto the PC window** and they show up on the phone. The clipboard goes over with one button.
+- **Notifications you can use.** A small card shows what arrived. One click copies it, ready to paste, another opens it.
 - **Optional iOS Shortcut** for sending from the share sheet or with a double back tap.
 - **Stays local.** The two devices talk to each other directly, and every request needs your key.
 - Light and dark themes. Motion is reduced when the system asks for it.
@@ -36,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 
 AirDrop is then on the desktop, in the Start menu and under Settings > Apps > Installed apps, and it starts with Windows. When Windows asks whether AirDrop may use the network, choose Allow, or the iPhone cannot reach it. If you chose Cancel, AirDrop says that Windows blocks your phone and has a button that lifts the block.
 
-To update, run the last two lines again. The key, the device code and the paired phone stay. Uninstalling from Installed apps leaves the settings in `%APPDATA%\AirDrop`.
+To update, run the last two lines again. The key, the device code and the paired phone stay. An icon on the Home Screen keeps its old picture and name until you remove it and add it again. Uninstalling from Installed apps leaves the settings in `%APPDATA%\AirDrop`.
 
 ## Run from source
 
@@ -68,6 +69,8 @@ Run the tests with:
 | Text you type or paste into Send text | Copied to the clipboard |
 | Text or a link shared from the iOS Shortcut | Copied to the clipboard |
 
+A card at the bottom right shows each arrival. **Copy** puts a text, a photo or a whole batch of files on the clipboard. The button next to it opens the link or the file, or shows the files in their folder. The card stays away while a film, a game or a presentation fills the screen. With a screen reader on, Windows' own notifications take its place.
+
 The Shortcut sends shared text as a small text file, so on that route `.txt`, `.rtf`, `.htm` and `.html` files that contain text also go to the clipboard. The web app always saves them as files.
 
 ### Set up the iOS Shortcut
@@ -97,7 +100,7 @@ The folder, startup options, key and port are in Settings; the rest is only in t
 | `auto_start` | Launch when Windows starts (`1` or `0`). |
 | `startup_notify` | Show a notification when the app starts (`1` or `0`). |
 | `show_icon` | Set to `0` to run without a tray icon and without a window. |
-| `basic_notifier` | Set to `1` if notifications do not show up. |
+| `basic_notifier` | Set to `1` for Windows' plain notifications instead of the card. |
 
 ## Security
 
