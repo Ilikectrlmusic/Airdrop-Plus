@@ -1,14 +1,14 @@
 /* The settings fill the screen of the PC on the stage. Each tile has a picture of what it does. */
 
-.settings { position: fixed; inset: 14px; width: auto; height: auto; padding: 16px 24px 24px; border: 2px solid var(--ink); border-radius: 26px; overflow-y: auto; scrollbar-gutter: stable both-edges; }
+.settings { position: fixed; inset: 56px 14px 14px; width: auto; height: auto; padding: 16px 24px 24px; border: 2px solid var(--ink); border-radius: 26px; overflow-y: auto; scrollbar-gutter: stable both-edges; }
 #settings-title { outline: none; }
 .settings[open] { display: flex; flex-direction: column; gap: 14px; }
-.settings::backdrop { background: var(--paper); transition: none; }
 .settings-head { display: flex; align-items: center; gap: 16px; }
+.settings-head .tool { margin: 0 -8px 0 -10px; }
 .settings-head h2 { flex: 1; font-size: 30px; letter-spacing: -.02em; }
 .settings-head > :not(h2) { font-size: 14px; }
 
-.tiles { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(170px, 1fr); gap: 12px; }
+.tiles { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(164px, 1fr); gap: 12px; }
 .tile { position: relative; min-width: 0; border-radius: 22px; background: var(--paper); overflow: hidden; animation: tile-in .75s calc(.34s + var(--i) * 50ms) var(--glide) backwards; }
 @keyframes tile-in { from { opacity: 0; translate: 0 46px; scale: .9; } }
 .tile h3, .tile .field > span, button.tile { font: 600 15px/1.3 var(--text); }

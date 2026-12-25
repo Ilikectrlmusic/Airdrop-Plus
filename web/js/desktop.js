@@ -2,6 +2,7 @@ import { $, bump, collapse, extension, formatSize, formatTime, h, hitsControl, i
 import { t } from './desktop-text.js';
 import { openSettings } from './settings.js';
 import { openGuide } from './guide.js';
+import { drawBar } from './bar.js';
 import { QrCanvas } from './qr.js';
 import { Thread } from './thread.js';
 
@@ -443,11 +444,7 @@ async function boot() {
   app.network = state.network;
   renderChrome();
 
-  const dark = matchMedia('(prefers-color-scheme: dark)');
-  const paint = () => app.api.set_theme(dark.matches);
-  dark.addEventListener('change', paint);
-  paint();
-
+  drawBar(app.api);
   $('#open-settings').addEventListener('click', () => openSettings(app));
   $('#open-pair').addEventListener('click', () => setMode('pair'));
   $('#clear').addEventListener('click', () => app.api.clear_items());

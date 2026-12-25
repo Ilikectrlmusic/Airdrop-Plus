@@ -1,6 +1,6 @@
 /* The guide for the iOS Shortcut: the steps, and a small phone that shows them. */
 
-.guide { position: fixed; inset: 0; margin: auto; width: min(780px, calc(100vw - 48px)); height: min(640px, calc(100vh - 40px)); border-radius: 26px; box-shadow: var(--shadow); opacity: 0; scale: .94; transition: opacity .25s, scale .5s var(--glide), overlay .3s allow-discrete, display .3s allow-discrete; }
+.guide { position: fixed; inset: 56px 0 14px; margin: auto; width: min(780px, calc(100vw - 48px)); height: min(640px, calc(100vh - 84px)); border-radius: 26px; overflow: hidden; box-shadow: 0 0 0 200vmax rgb(10 13 17 / .34); opacity: 0; scale: .94; transition: opacity .25s, scale .5s var(--glide), display .3s allow-discrete; }
 .guide[open] { opacity: 1; scale: 1; display: grid; grid-template-columns: 1fr 300px; }
 @starting-style { .guide[open] { opacity: 0; scale: .94; } }
 .guide-steps { padding: 28px 12px 28px 36px; overflow-y: auto; }

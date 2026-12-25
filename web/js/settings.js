@@ -2,7 +2,7 @@
 // Every tile shows what its setting does, and its picture moves along when it changes.
 
 import { $, h, icon, sketch } from './dom.js';
-import { closeButton, copyButton } from './desktop-dialogs.js';
+import { copyButton, openBelowBar } from './desktop-dialogs.js';
 import { folderField, toggle } from './desktop.js';
 import { t } from './desktop-text.js';
 import { openGuide } from './guide.js';
@@ -35,17 +35,16 @@ export function openSettings(app, { askKey = false } = {}) {
   const close = () => transition('dive', ...middle($('#pc')), () => dialog.close());
   dialog.scrollTop = 0;
   dialog.oncancel = (e) => { e.preventDefault(); close(); }; // Escape
-  dialog.onclick = (e) => { if (e.target === dialog) close(); };
   dialog.replaceChildren(
     h('header', { class: 'settings-head' },
+      tool('back', 'back', close),
       h('h2', { id: 'settings-title', tabindex: -1, autofocus: true }, t('settings')),
       h('span', { class: 'muted' }, t('version', { v: app.version })),
-      h('button', { class: 'link', onclick: () => app.api.open_github() }, 'GitHub'),
-      closeButton(close)),
+      h('button', { class: 'link', onclick: () => app.api.open_github() }, 'GitHub')),
     h('div', { class: 'tiles' }, [
       themeTile(app), keyTile(app, askKey), folderTile(), startTile(app), helloTile(app), networkTile(app), shortcutTile(app),
     ].map((tile, i) => { tile.style.setProperty('--i', i); return tile; })));
-  transition('dive', ...middle($('#pc')), () => dialog.showModal());
+  transition('dive', ...middle($('#pc')), () => openBelowBar(dialog));
 }
 
 // ---- tiles -----------------------------------------------------------------

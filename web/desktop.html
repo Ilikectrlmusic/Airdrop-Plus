@@ -12,14 +12,16 @@
 </head>
 <body class="booting" data-mode="pair">
   <header class="bar">
-    <p class="alert" id="alert" role="alert" hidden></p>
+    <p class="brand"><img src="/static/icon.svg" alt="">AirDrop</p>
     <nav>
       <button class="tool" id="open-pair"></button>
       <button class="tool" id="open-settings"></button>
     </nav>
+    <div class="frame-buttons" id="frame-buttons"></div>
   </header>
 
   <main>
+    <p class="alert" id="alert" role="alert" hidden></p>
     <section class="stage" id="stage">
       <canvas class="thread" id="thread" aria-hidden="true"></canvas>
 
@@ -48,7 +50,7 @@
 
   <div class="airmail" id="airmail" aria-hidden="true"></div>
 
-  <dialog class="settings" id="settings" aria-labelledby="settings-title"></dialog>
-  <dialog class="guide" id="guide" aria-labelledby="guide-title"></dialog>
+  <dialog class="settings" id="settings" closedby="closerequest" aria-labelledby="settings-title"></dialog>
+  <dialog class="guide" id="guide" closedby="closerequest" aria-labelledby="guide-title"></dialog>
 </body>
 </html>

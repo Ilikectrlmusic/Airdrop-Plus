@@ -2,7 +2,7 @@
 // PC's own values, so it can not go out of date the way a video does.
 
 import { $, h, icon } from './dom.js';
-import { closeButton } from './desktop-dialogs.js';
+import { closeButton, openBelowBar } from './desktop-dialogs.js';
 import { t } from './desktop-text.js';
 import { QrCanvas } from './qr.js';
 
@@ -132,7 +132,6 @@ export function openGuide(app) {
     play();
   }
 
-  dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); };
   dialog.replaceChildren(
     h('div', { class: 'guide-steps' },
       h('h2', { id: 'guide-title' }, t('guideTitle')),
@@ -141,6 +140,6 @@ export function openGuide(app) {
         h('div', { class: 'step-body' }, h('div', {}, h('p', { class: 'muted' }, t(`step${i + 1}Body`)), extra?.(app))))))),
     media,
     closeButton(() => dialog.close()));
-  dialog.showModal();
+  openBelowBar(dialog);
   select(0);
 }

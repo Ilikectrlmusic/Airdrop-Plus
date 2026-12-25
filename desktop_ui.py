@@ -4,7 +4,6 @@ JavaScript talks to `Api` over the in-process bridge, never over HTTP, so
 settings and local file actions are not reachable from the network.
 """
 import base64
-import ctypes
 import json
 import logging
 import mimetypes
@@ -32,6 +31,7 @@ from firewall import ensure_network_permission
 from hub import Hub, thumbnail
 from startup import set_startup_enabled
 from utils import show_in_folder
+from window_frame import remove_title_bar, restore_title_bar
 
 WINDOW_TITLE = 'AirDrop'
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -71,8 +71,10 @@ def set_page_theme(theme: str) -> None:
     features = [{'name': 'prefers-color-scheme', 'value': '' if theme == 'system' else theme}]
 
     def paint(form) -> None:
-        # pywebview paints the title bar again on every change in Windows' settings, and asks this first.
+        # pywebview paints the frame again on every change in Windows' settings, and asks this first.
         form.is_dark_theme = type(form).is_dark_theme.__get__(form) if theme == 'system' else lambda: theme == 'dark'
+        if not form.pywebview_window.frameless:
+            form.update_title_bar_theme()
         browser = form.browser.webview.CoreWebView2
         if browser:
             browser.CallDevToolsProtocolMethodAsync('Emulation.setEmulatedMedia', json.dumps({'features': features}))
@@ -306,18 +308,21 @@ class Api:
 
     # ---- window --------------------------------------------------------
 
-    def set_theme(self, dark: bool) -> None:
-        """Blend the native title bar into the page."""
-        try:
-            hwnd = self._window.native.Handle.ToInt32()
-            background = WINDOW_BG['dark' if dark else 'light'].lstrip('#')
-            red, green, blue = (int(background[i:i + 2], 16) for i in (0, 2, 4))
-            for attribute, value in ((20, int(dark)), (35, blue << 16 | green << 8 | red)):
-                ref = ctypes.c_int(value)
-                ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(ref), ctypes.sizeof(ref))
-        except Exception:
-            # Windows 10 has no caption colour. The default title bar is fine.
-            pass
+    def _is_maximized(self) -> bool:
+        return str(self._window.native.WindowState) == 'Maximized'
+
+    def minimize(self) -> None:
+        self._window.minimize()
+
+    def toggle_maximized(self) -> None:
+        if self._is_maximized():
+            self._window.restore()
+        else:
+            self._window.maximize()
+
+    def hide(self) -> None:
+        """Closing only hides the window; the tray icon keeps the app receiving."""
+        self._window.hide()
 
 
 def running_window() -> int | None:
@@ -371,10 +376,30 @@ class DesktopWindow:
         self._window.events.closing += self._on_closing
         self._window.events.before_show += self._let_windows_shut_down
         self._window.events.before_show += lambda: theme_from_the_start(self._window, api)
+        self._window.events.before_show += self._let_the_page_draw_the_title_bar
+        self._window.events.maximized += self._show_whether_maximized
+        self._window.events.restored += self._show_whether_maximized
         self._window.events.loaded += self._on_loaded
 
     def _on_loaded(self):
         self._window.dom.document.events.drop += DOMEventHandler(self._api._on_drop, prevent_default=True)
+
+    def _let_the_page_draw_the_title_bar(self):
+        handle, view = self._window.native.Handle.ToInt32(), self._window.native.browser.webview
+
+        def allow_drag_areas(*_):
+            try:
+                view.CoreWebView2.Settings.IsNonClientRegionSupportEnabled = True
+            except Exception:
+                logging.warning('This WebView2 has no drag areas, so the title bar of Windows stays')
+                restore_title_bar(handle)
+
+        remove_title_bar(handle)
+        view.CoreWebView2InitializationCompleted += allow_drag_areas
+
+    def _show_whether_maximized(self):
+        maximized = json.dumps(self._api._is_maximized())
+        self._window.run_js(f"dispatchEvent(new CustomEvent('maximized', {{ detail: {maximized} }}))")
 
     def _let_windows_shut_down(self):
         # _on_closing refuses every close, which would also hold up a shutdown or restart of the PC.
