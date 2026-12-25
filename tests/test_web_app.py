@@ -91,6 +91,20 @@ class WebAppTests(unittest.TestCase):
         self.hub.remove(item['id'])
         self.assertEqual(self.client.get('/dl/' + item['id']).status_code, 404)
 
+    def test_save_page_starts_the_download(self):
+        self.hub.send_files([self.file("Tom & 'Eve'.mov")])
+        item = self.state()['items'][0]
+        page = self.client.get(f"/get/{item['id']}")
+        self.assertIn(f"url=/dl/{item['id']}", page.text)
+        self.assertIn('Tom &amp; &#39;Eve&#39;.mov', page.text)
+        self.assertEqual(self.hub.get(item['id'])['status'], 'arrived')  # not saved before the download begins
+        self.assertEqual(self.client.get('/get/unknown').status_code, 404)
+
+    def test_phone_learns_both_addresses_of_the_pc(self):
+        first = self.state()
+        self.assertEqual(first['hosts'], ['127.0.0.1', 'abc123.local'])
+        self.assertEqual(self.state(f"?rev={first['rev']}")['hosts'], first['hosts'])
+
     def test_received_items_are_not_downloadable(self):
         item = self.hub.add('in', 'file', 'a.bin', path=self.file('a.bin'))
         self.assertEqual(self.client.get('/dl/' + item['id']).status_code, 404)

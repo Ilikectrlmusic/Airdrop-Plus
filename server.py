@@ -35,6 +35,16 @@ def key_matches(sent: str | None, key: str) -> bool:
     return hmac.compare_digest((sent or '').encode(), str(key).encode())
 
 
+def address_towards(phone: str) -> str:
+    """The address of this PC in the network of the phone. Picks the route only, nothing is sent."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as route:
+            route.connect((phone, 9))
+            return route.getsockname()[0]
+    except OSError:
+        return utils.get_local_ipv4()
+
+
 def mark_if_program(path: str) -> None:
     """Tell Windows that a received program came from another device, so it warns before running it."""
     extension = os.path.splitext(path)[1]
@@ -469,10 +479,10 @@ class Server:
         @self.blueprint.route('/api/state')
         def api_state():
             rev, items = self.hub.items_for_phone()
-            rev = str(rev)
-            if request.args.get('rev') == rev:
-                return Result.success(data={'rev': rev})
-            return Result.success(data={'rev': rev, 'pc': socket.gethostname(), 'items': items})
+            data = {'rev': str(rev), 'hosts': [address_towards(request.remote_addr), f'{self.config.device_id}.local']}
+            if request.args.get('rev') == data['rev']:
+                return Result.success(data=data)
+            return Result.success(data={**data, 'pc': socket.gethostname(), 'items': items})
 
         @self.blueprint.route('/api/clipboard', methods=['POST'])
         def api_clipboard():
@@ -502,7 +512,9 @@ class Server:
 
         @self.web.after_request
         def harden(response: Response):
-            response.headers['Content-Security-Policy'] = WEB_CSP
+            # The page checks whether the PC answers by its name too.
+            response.headers['Content-Security-Policy'] = (
+                f"{WEB_CSP}; connect-src 'self' http://{self.config.device_id}.local:*")
             response.headers['X-Content-Type-Options'] = 'nosniff'
             response.headers['Referrer-Policy'] = 'no-referrer'
             return response
@@ -527,6 +539,14 @@ class Server:
             if not inline:
                 self.hub.set_status(item_id, 'saved')
             return flask.send_file(item['path'], mimetype=mime, as_attachment=not inline, download_name=item['name'])
+
+        @self.web.route('/get/<item_id>')
+        def save_page(item_id: str):
+            """Starts the download from a page of its own, for the web app on the home screen."""
+            item = self._offered_file(item_id)
+            with open(os.path.join(WEB_DIR, 'save.html'), encoding='utf-8') as page:
+                return flask.render_template_string(
+                    page.read(), id=item_id, name=item['name'], media=item['media'], preview=thumbnail(item['path']) is not None)
 
         @self.web.route('/dl/<item_id>/thumb')
         def download_thumb(item_id: str):

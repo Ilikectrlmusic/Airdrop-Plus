@@ -36,7 +36,9 @@ Nothing to install. Scan the code in the PC window and Safari opens, already pai
 - A **video** or a **song** plays on the page, with a button to save it.
 - A **photo** or any other **file** is saved to Files. Tap the small picture to see the photo large, then touch and hold it to add it to Photos.
 
-Add the page to the Home Screen and it opens like an app. To save files, the page in Safari works best: in the Home Screen app iOS shows the file in place of the page, and you have to close and reopen the app afterwards.
+A saved video moves to Photos from the Files app: open it there, tap Share, then Save Video.
+
+Add the page to the Home Screen and it opens like an app. **Save** then opens a small page of its own that starts the download. Close it to be back in the app.
 
 <p align="center">
 <picture>
@@ -187,6 +189,7 @@ Send the key in the `Authorization` header. The Shortcut routes also need `Short
 | `POST /api/items/<id>/saved` | Mark an item as saved |
 | `POST /api/upload/stopped` | Tell the PC that an upload was cancelled |
 | `GET /dl/<id>`, `GET /dl/<id>/thumb` | Download or preview an item. The long random id is the permission. |
+| `GET /get/<id>` | A page that starts the download |
 
 </details>
 

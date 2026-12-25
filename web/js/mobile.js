@@ -13,6 +13,8 @@ const app = {
   send: 'idle', // idle, sending, failed
   pc: t('yourPc'),
   rev: '',
+  hosts: '',
+  outside: '',
   items: null,
   misses: 0,
   queue: [],
@@ -49,6 +51,18 @@ function setLink(link) {
   if (app.send === 'idle') idleHint();
 }
 
+/** On the home screen a download takes the place of the page, with no way back. But iOS opens pages of another host
+    in a Safari sheet with a button to close it, and the PC has two: its number and its name. */
+const installed = navigator.standalone === true;
+const isApple = 'standalone' in navigator;
+async function findOutside([number, name]) {
+  const at = (host) => `http://${host}:${location.port}`;
+  if (location.hostname !== number) return at(number);
+  // Some networks do not pass on names, which is why this page uses the number.
+  const known = await fetch(`${at(name)}/device/info`, { mode: 'no-cors', signal: AbortSignal.timeout(TIMEOUT_MS) }).then(() => true, () => false);
+  return known ? at(name) : '';
+}
+
 let pollTimer;
 async function poll() {
   clearTimeout(pollTimer);
@@ -58,6 +72,13 @@ async function poll() {
     const { data } = await response.json();
     app.misses = 0;
     app.rev = data.rev;
+    if (installed && String(data.hosts) !== app.hosts) {
+      app.hosts = String(data.hosts);
+      findOutside(data.hosts).then((outside) => {
+        app.outside = outside;
+        if (!outside) app.hosts = ''; // ask again next time
+      });
+    }
     if (data.pc) $('#pc-name').textContent = app.pc = data.pc;
     setLink('live');
     if (data.items) applyItems(data.items);
@@ -385,7 +406,7 @@ function copyButton(item, small) {
 }
 
 const openLink = (item, small) => h('a', {
-  class: `btn${small ? ' small' : ''}`, href: item.link, target: '_blank', rel: 'noopener noreferrer',
+  class: `btn${small ? ' small' : ''}`, href: item.link, target: installed ? null : '_blank', rel: 'noopener noreferrer',
   'aria-label': small ? t('open') : null, onclick: () => markSaved(item),
 }, small ? icon('open') : t('open'));
 
@@ -398,7 +419,12 @@ function rowActions(item) {
 
 function saveLink(item) {
   const done = item.status === 'saved';
-  return h('a', { class: `btn${done ? ' done' : ''}`, href: `/dl/${item.id}`, download: item.name }, t(done ? 'saved' : 'save'));
+  const link = h('a', { class: `btn${done ? ' done' : ''}`, href: `/dl/${item.id}`, download: item.name, onclick: () => {
+    if (!app.outside) return;
+    link.href = `${app.outside}/get/${item.id}`;
+    link.removeAttribute('download');
+  } }, t(done ? 'saved' : 'save'));
+  return link;
 }
 
 function buildRow(item) {
