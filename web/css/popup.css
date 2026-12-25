@@ -43,6 +43,8 @@ html, body { background: transparent; overflow: hidden; user-select: none; curso
 .main span { font-size: 12.5px; line-height: 18px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-kind='text'] .main strong, [data-kind='files'] .main strong { -webkit-line-clamp: 2; }
 [data-kind='text'] .main strong { font-weight: 500; }
+/* The end of an address says whose it is, so a long one is cut at its start. */
+[data-kind='link'] .main strong { display: block; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; }
 [data-kind='message'] .main span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .main > * { animation: rise .5s calc(var(--wait, 0s) + var(--i) * 70ms) var(--ease) backwards; }
 
