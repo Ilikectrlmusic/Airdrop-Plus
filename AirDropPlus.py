@@ -5,11 +5,8 @@ import threading
 import time
 import urllib.request
 
-from PIL import Image
-from pystray import Icon, Menu, MenuItem
-
 from config import Config, write_config_content_from_file
-from desktop_ui import Api, DesktopWindow, bring_to_front, running_window
+from desktop_ui import Api, DesktopWindow, bring_to_front, running_window, tray_icon
 from firewall import configure_public_network_permission
 from hub import Hub, clear_clipboard_images
 import utils
@@ -198,12 +195,7 @@ def run_ui():
     api = Api(config, hub, notifier, os.path.abspath(__file__), lambda: network)
     window = DesktopWindow(api, hidden=BACKGROUND_FLAG in sys.argv)
 
-    menu = Menu(
-        MenuItem('Open AirDrop Plus', lambda: window.show(), default=True),
-        MenuItem('Exit', lambda: window.quit()),
-    )
-    image = Image.open(os.path.join(SCRIPT_DIR, 'static', 'icon.ico'))
-    icon = Icon('AirDrop Plus', image, 'AirDrop Plus', menu)
+    icon = tray_icon(window)
     icon.run_detached()
 
     window.run()

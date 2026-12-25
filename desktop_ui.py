@@ -22,6 +22,8 @@ import segno
 import webview
 import win32con
 import win32gui
+from PIL import Image
+from pystray import Icon, Menu, MenuItem
 from webview.dom import DOMEventHandler
 
 from clipboard import ClipboardUtil
@@ -304,6 +306,17 @@ def bring_to_front(handle: int) -> None:
     except win32gui.error:
         # Windows refuses this while the user is busy in another window. The window is visible, which is enough.
         logging.info('Windows kept the running window in the background')
+
+
+def tray_icon(window: 'DesktopWindow') -> Icon:
+    menu = Menu(
+        MenuItem('Open AirDrop Plus', lambda: window.show(), default=True),
+        MenuItem('Exit', lambda: window.quit()),
+    )
+    icon = Icon(WINDOW_TITLE, Image.open(os.path.join(STATIC_DIR, 'icon.ico')), WINDOW_TITLE, menu)
+    # pystray answers 0 to every message it does not know. For this one, 0 stops Windows from restarting.
+    icon._message_handlers[win32con.WM_QUERYENDSESSION] = lambda *_: 1
+    return icon
 
 
 class DesktopWindow:
