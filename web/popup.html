@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>AirDrop notification</title>
+  <link rel="stylesheet" href="/web/css/base.css">
+  <link rel="stylesheet" href="/web/css/popup.css">
+  <script type="module" src="/web/js/popup.js"></script>
+</head>
+<body>
+  <div class="card" id="card" aria-live="polite">
+    <div class="shape"></div>
+    <div class="face">
+      <div class="pictures" id="pictures"></div>
+      <svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><circle cx="24" cy="24" r="22" pathLength="1"/></svg>
+      <span class="packet" id="packet"></span>
+    </div>
+    <button class="main" id="main"></button>
+    <div class="tools" id="tools"></div>
+    <button class="close" id="close"></button>
+  </div>
+</body>
+</html>

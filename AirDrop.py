@@ -1,4 +1,5 @@
-﻿import os
+﻿import logging
+import os
 import sys
 import threading
 import time
@@ -10,7 +11,8 @@ from firewall import configure_public_network_permission
 from hub import Hub, clear_clipboard_images
 import utils
 from mdns import MdnsAdvertiser
-from notifier import create_notifier
+from notifier import INotifier, create_notifier
+from popup import Popup
 from server import Server
 from startup import BACKGROUND_FLAG, repair_startup
 from win_elevate import ELEVATED_TASK_FLAG, TASK_CONFIGURE_FIREWALL
@@ -39,10 +41,17 @@ def _handle_elevated_task_mode():
 _handle_elevated_task_mode()
 
 
+def _choose_notifier() -> INotifier:
+    """The animated card, except where only Windows' own notifications work: without a window, or read aloud."""
+    if not config.show_icon or config.basic_notifier or utils.is_screen_reader_on():
+        return create_notifier(config.basic_notifier)
+    return Popup(hub)
+
+
 SHIPPED_CONFIG = os.path.join(SCRIPT_DIR, 'config', 'config.ini')
 config = Config(own_copy(SHIPPED_CONFIG), SHIPPED_CONFIG)
 hub = Hub()
-notifier = create_notifier(config.basic_notifier)
+notifier = _choose_notifier()
 mdns_advertiser: MdnsAdvertiser | None = None
 # Settings can change config.port, but the server keeps this one until the app restarts.
 LISTEN_PORT = config.port
@@ -92,7 +101,8 @@ def _run_http_server():
         is_news = network['server_error'] != str(e)
         network = {**network, 'server_error': str(e)}
         if is_news:
-            notifier.notify('Startup failed', f'Error: {e}')
+            logging.error('Port %s did not open: %s', LISTEN_PORT, e)
+            notifier.notify('Phones cannot connect', f'Port {LISTEN_PORT} did not open. You can change it in Settings.')
 
 
 def _start_http_server_thread():
@@ -139,11 +149,13 @@ def _recovery_monitor(initial_signature: tuple[str, ...]):
         network_changed = current_signature != last_signature
         periodic_refresh_due = (now - last_mdns_refresh) >= force_refresh_seconds
         if woke_from_sleep or network_changed or periodic_refresh_due:
+            worked_before = network['mdns']
             _, mdns_error = _refresh_mdns(current_ip)
-            if mdns_error is not None:
+            if mdns_error is not None and worked_before:
+                logging.error('mDNS did not start again: %s', mdns_error)
                 notifier.notify(
-                    'Resume recovery failed',
-                    f'Failed to refresh mDNS: {mdns_error}',
+                    'Phones may not find this PC',
+                    'Its name does not work on this network. Open Connect phone and use the IP address.',
                 )
             last_signature = current_signature
             last_mdns_refresh = now
@@ -174,8 +186,10 @@ def _start_recovery_monitor(initial_signature: tuple[str, ...]):
 
 def run_ui():
     """Tray icon plus window. Blocks until the user exits from the tray."""
-    api = Api(config, hub, notifier, os.path.abspath(__file__), lambda: network)
+    api = Api(config, hub, os.path.abspath(__file__), lambda: network)
     window = DesktopWindow(api, hidden=BACKGROUND_FLAG in sys.argv)
+    if isinstance(notifier, Popup):
+        notifier.open(api, window)
 
     icon = tray_icon(window)
     icon.run_detached()
@@ -198,7 +212,8 @@ def _show_running_copy():
             bring_to_front(handle)
             return
         time.sleep(0.2)
-    notifier.notify('AirDrop is already running', 'It works in the background, without a window.')
+    create_notifier(config.basic_notifier).notify(
+        'AirDrop is already running', 'It works in the background, without a window.')
 
 
 def start_server():
@@ -210,7 +225,8 @@ def start_server():
     if not config.is_first_run:
         repair_startup(config.auto_start)
 
-    if not os.path.exists(config.save_path):
+    folder_found = os.path.exists(config.save_path)
+    if not folder_found:
         # An unplugged drive must not lock the user out of the window where they can pick another folder.
         missing, config.save_path = config.save_path, os.path.join(os.path.expanduser('~'), 'Downloads')
         notifier.notify('Folder not found', f'{missing} is not available. Files go to Downloads for now.')
@@ -226,20 +242,14 @@ def start_server():
             network_signature = (local_ip,)
         _start_recovery_monitor(network_signature)
 
-        startup_msg = (
-            f'Host: {config.device_id}'
-            + '\n'
-            + f'URL: http://{local_ip}:{config.port}'
-            + '\n'
-            + f'Save path: {config.save_path}'
-        )
-        if mdns_error is not None:
-            startup_msg += f'\nmDNS broadcast failed: {mdns_error}'
-
-        if config.startup_notify:
-            notifier.notify('Startup succeeded', startup_msg)
+        # Bad news came with a notification of its own, which this one must not cover.
+        if config.startup_notify and folder_found and network['server_error'] is None:
+            host = local_ip if mdns_error else f'{config.device_id}.local'
+            notifier.notify(
+                'AirDrop is ready', f'Phones reach it at http://{host}:{LISTEN_PORT}. Files go to {config.save_path}.')
     except Exception as e:
-        notifier.notify('Startup failed', f'Error: {e}')
+        logging.exception('Startup failed')
+        notifier.notify('Something went wrong', str(e))
 
 
 def run_main_loop():

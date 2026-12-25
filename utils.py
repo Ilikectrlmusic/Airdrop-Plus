@@ -1,3 +1,4 @@
+import ctypes
 import os
 import socket
 import time
@@ -37,6 +38,12 @@ def is_image_file(file_path):
         return True
     else:
         return False
+
+
+def is_screen_reader_on() -> bool:
+    found = ctypes.c_int()
+    ctypes.windll.user32.SystemParametersInfoW(0x0046, 0, ctypes.byref(found), 0)  # SPI_GETSCREENREADER
+    return bool(found.value)
 
 
 def _is_valid_ipv4(ip: str) -> bool:

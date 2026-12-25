@@ -20,6 +20,7 @@ const ICONS = {
   retry: 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6',
   eye: 'M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6',
   clip: 'M8 5H5v16h14V5h-3M8 3h8v4H8z',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7L12 17.7',
 };
 
 export const $ = (selector, root = document) => root.querySelector(selector);
@@ -69,6 +70,7 @@ export async function collapse(row) {
 
 /** A quick push in the direction something just landed from. */
 export function bump(node, x, y) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   node.animate(
     [{ translate: '0 0' }, { translate: `${x}px ${y}px`, offset: 0.2 }, { translate: '0 0' }],
     { duration: 620, easing: 'cubic-bezier(.3, 1.6, .4, 1)' },

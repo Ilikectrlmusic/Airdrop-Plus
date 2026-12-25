@@ -45,6 +45,17 @@ const strings = {
   remove: 'Remove from list',
   missing: 'That file was moved or deleted.',
 
+  pasteNow: 'From {phone}, ready to paste',
+  linkFrom: 'Link from {phone}',
+  files: '{n} files',
+  photos: '{n} photos',
+  sizeAndFolder: '{size} in {folder}',
+  receivingOne: 'Receiving, {percent}%',
+  stopped: 'Sending stopped',
+  stoppedNote: '{done} of {total} files arrived',
+  copied: 'Copied, ready to paste',
+  copyFailed: 'Copying failed. Try again.',
+
   connect: 'Connect phone',
   settings: 'Settings',
   close: 'Close',

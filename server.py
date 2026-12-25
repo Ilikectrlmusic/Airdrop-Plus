@@ -78,6 +78,7 @@ class Server:
         self.notifier = notifier
         self.hub = hub or Hub()
         self._last_key_toast = float('-inf')
+        self._arrived: tuple[dict, ...] = ()  # the files of the running transfer
 
         self._notify_queue: queue.Queue = queue.Queue(maxsize=200)
         self._notify_thread = threading.Thread(
@@ -129,11 +130,15 @@ class Server:
     def _show_future_files(self, folder: str | None, filename_list: list[str], to_mobile: bool):
         self._submit_notify(self.notifier.show_future_files, folder, filename_list, to_mobile)
 
-    def _show_received_file(self, folder: str, filename: str, ori_filename: str):
-        self._submit_notify(self.notifier.show_received_file, folder, filename, ori_filename)
-
-    def _show_received_files(self, folder: str, ori_filename_list: list[str]):
-        self._submit_notify(self.notifier.show_received_files, folder, ori_filename_list)
+    def _receive_text(self, text: str) -> tuple[bool, str]:
+        """Put a text from the phone on the clipboard, in the list and on a notification."""
+        success, msg = ClipboardUtil.set_text(text)
+        if success:
+            item = self.hub.add('in', 'text', '', text=text, size=len(text))
+            self._submit_notify(self.notifier.show_received, (item,))
+        else:
+            self._notify('The text was not copied', msg)
+        return success, msg
 
     def _write_upload_stream(self, file_stream, file_path: str, head_bytes: bytes):
         with open(file_path, 'wb') as f:
@@ -316,7 +321,7 @@ class Server:
                 # The web app shows its own pairing screen, so only the Shortcut needs a toast.
                 if not from_web_app and time.monotonic() - self._last_key_toast > self.KEY_TOAST_SECONDS:
                     self._last_key_toast = time.monotonic()
-                    self._notify('Error', 'Key mismatch')
+                    self._notify('The iOS Shortcut has the wrong key', 'Enter the key from Settings in the Shortcut.')
                 return Result.error(msg='Key mismatch', code=401)
 
             self.hub.seen(device_name(request.headers.get('User-Agent', '')), checking_in=request.path == '/api/state')
@@ -329,14 +334,15 @@ class Server:
 
             if not self.supports_shortcut(version):
                 msg = f'Version mismatch\nWindows version: {self.config.version}\nMinimum Windows version required by shortcut: {version}'
-                self._notify('Error', msg)
+                self._notify('The iOS Shortcut needs a newer AirDrop',
+                             f'It works with version {version} or later. This is version {self.config.version}.')
                 return Result.error(msg=msg, code=400)
 
         @self.blueprint.errorhandler(Exception)
         def handle_all_exceptions(error):
             traceback.print_exc()
             msg = str(error)
-            self._notify('Error', msg)
+            self._notify('Something went wrong', msg)
             return Result.error(msg, 500)
 
         @self.blueprint.route('/device/info')
@@ -347,6 +353,7 @@ class Server:
         def send_file_list():
             filename_list = request.form['file_list'].splitlines()
             self.hub.begin_incoming(len(filename_list))
+            self._arrived = ()
             self._show_future_files(self.config.save_path, filename_list, to_mobile=False)
             return Result.success(msg='Sent successfully')
 
@@ -374,29 +381,23 @@ class Server:
                 if len(buffered_bytes) <= self.MAX_CLIPBOARD_UPLOAD_BYTES:
                     text = self.extract_upload_text(filename, buffered_bytes)
                     if text is not None:
-                        success, msg = ClipboardUtil.set_text(text)
                         self.hub.step_incoming()
-                        if success:
-                            self.hub.add('in', 'text', '', text=text, size=len(text))
-                            self._notify('Clipboard text set', text)
-                            return Result.success(msg='Sent successfully')
-                        self._notify('Failed to set clipboard', msg)
-                        return Result.error(msg=msg)
+                        success, msg = self._receive_text(text)
+                        return Result.success(msg='Sent successfully') if success else Result.error(msg=msg)
 
             new_filename = utils.avoid_duplicate_filename(self.config.save_path, filename)
             file_path = os.path.join(self.config.save_path, new_filename)
             self._write_upload_stream(file.stream, file_path, buffered_bytes)
             mark_if_program(file_path)
-            self.hub.add('in', 'image' if thumbnail(file_path) else 'file', new_filename,
-                         path=file_path, size=os.path.getsize(file_path))
+            item = self.hub.add('in', 'image' if thumbnail(file_path) else 'file', new_filename,
+                                path=file_path, size=os.path.getsize(file_path))
+            self._arrived = (*self._arrived, item)
             self.hub.step_incoming()
 
             if notify_content != '':
-                ori_filename_list = notify_content.splitlines()
-                if len(ori_filename_list) == 1:
-                    self._show_received_file(self.config.save_path, new_filename, filename)
-                else:
-                    self._show_received_files(self.config.save_path, ori_filename_list)
+                # Never more than the phone names, in case it did not announce this transfer.
+                newest = self._arrived[-len(notify_content.splitlines()):]
+                self._submit_notify(self.notifier.show_received, newest)
 
             return Result.success(msg='Sent successfully')
 
@@ -420,7 +421,7 @@ class Server:
             if success:
                 dto = get_clipboard_dto(ClipboardType.TEXT, res)
                 self.hub.add('out', 'text', '', text=res, size=len(res), status='saved')
-                self._notify('Sent clipboard text', res)
+                self._notify('Text sent to your phone', res)
                 return Result.success(data=dto)
 
             success, res = ClipboardUtil.get_files()
@@ -434,11 +435,11 @@ class Server:
             success, res = ClipboardUtil.get_img_base64()
             if success:
                 dto = get_clipboard_dto(ClipboardType.IMG, res)
-                self._notify('Sent clipboard image', '')
+                self._notify('Image sent to your phone', '')
                 return Result.success(data=dto)
 
             msg = 'Windows clipboard is empty'
-            self._notify('Clipboard send error', msg)
+            self._notify('Nothing to send', 'Copy something on this PC first.')
             return Result.error(msg=msg)
 
         @self.blueprint.route('/clipboard/send', methods=['POST'])
@@ -454,18 +455,11 @@ class Server:
 
             if text is None or text == '':
                 msg = 'iPhone clipboard is empty'
-                self._notify('Failed to set clipboard', msg)
+                self._notify('Nothing to copy', 'The clipboard on your phone is empty.')
                 return Result.error(msg=msg)
 
-            text = str(text)
-            success, msg = ClipboardUtil.set_text(text)
-            if success:
-                self.hub.add('in', 'text', '', text=text, size=len(text))
-                self._notify('Clipboard text set', text)
-                return Result.success(msg='Sent successfully')
-
-            self._notify('Failed to set clipboard', msg)
-            return Result.error(msg=msg)
+            success, msg = self._receive_text(str(text))
+            return Result.success(msg='Sent successfully') if success else Result.error(msg=msg)
 
         @self.blueprint.route('/api/state')
         def api_state():

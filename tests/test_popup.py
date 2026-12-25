@@ -1,0 +1,96 @@
+import json
+import unittest
+from unittest.mock import Mock, patch
+
+import win32con
+
+from hub import Hub
+from notifier import BasicNotifier
+from popup import MAX_PICTURES, MAX_TEXT_CHARS, Popup
+
+
+class PopupTests(unittest.TestCase):
+    def setUp(self):
+        self.hub = Hub()
+        self.popup = Popup(self.hub)
+
+    def file(self, name, kind='file', size=10):
+        return self.hub.add('in', kind, name, path=f'C:\\Users\\me\\Downloads\\{name}', size=size)
+
+    def shown(self, *items):
+        self.popup.show_received(items)
+        return self.popup._card
+
+    def test_text_can_be_copied_and_a_plain_address_opened(self):
+        self.hub.seen('iPhone')
+        item = self.hub.add('in', 'text', '', text='x' * 5000)
+        card = self.shown(item)
+        self.assertEqual((card['kind'], card['ids'], card['phone'], card['link']), ('text', [item['id']], 'iPhone', ''))
+        self.assertEqual(len(card['text']), MAX_TEXT_CHARS)
+        self.assertEqual(self.shown(self.hub.add('in', 'text', '', text=' https://a.b/c '))['link'], 'https://a.b/c')
+
+    def test_files_offer_what_is_safe(self):
+        card = self.shown(self.file('bill.pdf'))
+        self.assertEqual((card['name'], card['folder'], card['openable']), ('bill.pdf', 'Downloads', True))
+        self.assertFalse(self.shown(self.file('setup.exe'))['openable'])
+
+        photos = [self.file(f'{n}.jpg', 'image') for n in range(5)]
+        card = self.shown(*photos)
+        self.assertEqual((card['photos'], card['openable'], card['size']), (True, False, 50))
+        self.assertEqual(card['images'], [photo['id'] for photo in photos[-MAX_PICTURES:]])
+        self.assertFalse(self.shown(*photos, self.file('notes.txt'))['photos'])
+
+    def test_receiving_never_covers_the_result(self):
+        with patch('popup.threading.Timer') as timer:
+            self.popup.show_future_files('C:\\', ['a.mov', 'b.mov'], to_mobile=False)
+        show_receiving = lambda: timer.call_args.args[1](*timer.call_args.args[2])
+        self.hub.begin_incoming(2)
+        show_receiving()
+        self.assertEqual((self.popup._card['kind'], self.popup._card['total']), ('receiving', 2))
+        self.hub.stop_incoming()
+        self.shown(self.file('b.mov'))
+        show_receiving()
+        self.assertEqual(self.popup._card['kind'], 'files')
+
+    def test_window(self):
+        self.popup._window = Mock()
+        self.popup._window.native.Handle.ToInt32.return_value = 42
+        run_js = self.popup._window.run_js
+        with patch('popup.win32gui') as gui, patch('popup.ctypes.windll') as windll, \
+                patch('popup._is_full_screen', return_value=False) as full_screen, \
+                patch('popup._corner', return_value=(1920, 1040)):
+            windll.user32.GetDpiForWindow.return_value = 144
+
+            self.popup.notify('First', 'too early')
+            run_js.assert_not_called()
+            self.popup._on_loaded()
+            sent = run_js.call_args.args[0]
+            self.assertEqual(json.loads(sent.removeprefix('showCard(').removesuffix(')'))['title'], 'First')
+            self.assertEqual(gui.SetWindowPos.call_args.args[2:6], (1920 - 606, 1040 - 180, 606, 180))
+
+            self.popup.notify('Second', '')
+            self.popup.hide_card(1)
+            self.assertNotIn(((42, win32con.SW_HIDE),), gui.ShowWindow.call_args_list)
+            self.popup.hide_card(2)
+            gui.ShowWindow.assert_called_with(42, win32con.SW_HIDE)
+
+            run_js.reset_mock()
+            full_screen.return_value = True
+            self.popup.notify('Third', 'during a film')
+            run_js.assert_not_called()
+
+
+class NativeTests(unittest.TestCase):
+    def test_words(self):
+        hub = Hub()
+        file = hub.add('in', 'file', 'a.pdf', path='C:\\a.pdf')
+        text = hub.add('in', 'text', '', text='hello')
+        with patch.object(BasicNotifier, 'notify') as notify:
+            for items in ((file,), (file, file), (text,)):
+                BasicNotifier().show_received(items)
+        self.assertEqual([call.args for call in notify.call_args_list],
+                         [('File received', 'a.pdf'), ('2 files received', 'a.pdf, a.pdf'), ('Text received', 'hello')])
+
+
+if __name__ == '__main__':
+    unittest.main()

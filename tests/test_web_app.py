@@ -223,6 +223,32 @@ class WebAppTests(unittest.TestCase):
         contents = [Path(i['path']).read_bytes() for i in self.hub.snapshot()['items']]
         self.assertEqual(contents, [b'two', b'one'])
 
+    def notified(self):
+        """What the last notification was about."""
+        notify, items = self.server._submit_notify.call_args.args
+        self.assertIs(notify, self.server.notifier.show_received)
+        return [item['name'] or item['text'] for item in items]
+
+    def test_notification_names_exactly_what_arrived(self):
+        def send(*names, stop_after=None):
+            announced = '\n'.join(names)
+            self.client.post('/file/send/list', data={'file_list': announced}, headers=KEY)
+            for name in names[:stop_after]:
+                form = {'file': (io.BytesIO(b'hello'), name), 'as_file': '1'}
+                last = {'notify_content': announced} if name == names[-1] else {}
+                self.client.post('/file/send', data={**form, **last}, headers=KEY)
+
+        send('one.txt', 'two.txt', stop_after=1)
+        send('two.txt', 'three.txt')
+        self.assertEqual(self.notified(), ['two.txt', 'three.txt'])
+        send('two.txt')
+        self.assertEqual(self.notified(), ['two (1).txt'])
+        with patch('server.ClipboardUtil.set_text', return_value=(True, None)):
+            self.client.post('/clipboard/send', json={'clipboard': 'copied'}, headers=KEY)
+            self.assertEqual(self.notified(), ['copied'])
+            self.client.post('/file/send', data={'file': (io.BytesIO(b'as a file'), 'Text.txt')}, headers=KEY)
+            self.assertEqual(self.notified(), ['as a file'])
+
     def test_copied_files_can_be_pasted(self):
         paths = [self.file('one.txt'), self.file('रसीद 😀.pdf')]
         with patch.multiple('clipboard', OpenClipboard=DEFAULT, EmptyClipboard=DEFAULT, SetClipboardData=DEFAULT,
@@ -243,7 +269,7 @@ class WebAppTests(unittest.TestCase):
         self.assertEqual([name_of(memory, i, name, 300) and name.value for i in range(len(paths))], paths)
 
     def test_only_a_plain_web_address_opens_in_the_browser(self):
-        api = Api(Mock(), self.hub, Mock(), 'app.py', dict)
+        api = Api(Mock(), self.hub, 'app.py', dict)
         for text, opens in ((' https://example.com/a?b=c#d\n', True), ('HTTP://EXAMPLE.COM', True),
                             ('see https://example.com', False), ('file:///C:/Windows', False),
                             ('javascript:alert(1)', False), ('https://a.b/" --flag', False), ('https://a.b/"x', False)):
@@ -300,7 +326,7 @@ class SettingsTests(unittest.TestCase):
             f.write('[config]\nkey=a&b+c%41\nsave_path=Q:\\Unplugged\nport=1000\nbasic_notifier=0\n'
                     'device_id=abc123\n[info]\nversion=1\n')
         self.config, self.hub = Config(self.ini), Hub()
-        self.api = Api(self.config, self.hub, Mock(), 'app.py', lambda: {'ip': '10.0.0.5', 'port': 1000})
+        self.api = Api(self.config, self.hub, 'app.py', lambda: {'ip': '10.0.0.5', 'port': 1000})
 
     def stored(self, name):
         parser = configparser.ConfigParser(interpolation=None)

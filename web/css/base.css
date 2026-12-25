@@ -98,5 +98,5 @@ img, canvas, svg { display: block; }
 @keyframes row-in { from { opacity: 0; transform: translateY(-14px) scale(.98); } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

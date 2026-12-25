@@ -54,12 +54,12 @@ def _qr(text: str) -> list[str]:
     return [''.join('1' if cell else '0' for cell in row) for row in segno.make(text, error='m', micro=False).matrix]
 
 
-def _is_openable(path: str) -> bool:
+def is_openable(path: str) -> bool:
     mime = mimetypes.guess_type(path)[0] or ''
     return mime == 'application/pdf' or (mime.startswith(OPENABLE_PREFIXES) and mime != 'image/svg+xml')
 
 
-def _asset_server() -> flask.Flask:
+def asset_server(page: str) -> flask.Flask:
     app = flask.Flask('airdrop_desktop', static_folder=None)
 
     @app.after_request
@@ -68,7 +68,7 @@ def _asset_server() -> flask.Flask:
         response.headers['Cache-Control'] = 'no-store'
         return response
 
-    app.add_url_rule('/', 'index', lambda: flask.send_from_directory(WEB_DIR, 'desktop.html'))
+    app.add_url_rule('/', 'index', lambda: flask.send_from_directory(WEB_DIR, page))
     app.add_url_rule('/web/<path:name>', 'web', lambda name: flask.send_from_directory(WEB_DIR, name))
     app.add_url_rule('/static/<path:name>', 'static', lambda name: flask.send_from_directory(STATIC_DIR, name))
     return app
@@ -92,10 +92,9 @@ def restart_application(entry_script: str):
 class Api:
     """Everything public here is callable from the window's JavaScript."""
 
-    def __init__(self, config: Config, hub: Hub, notifier, entry_script: str, network: Callable[[], dict]):
+    def __init__(self, config: Config, hub: Hub, entry_script: str, network: Callable[[], dict]):
         self._config = config
         self._hub = hub
-        self._notifier = notifier
         self._entry_script = entry_script
         self._network = network
         self._window: webview.Window | None = None
@@ -185,7 +184,7 @@ class Api:
             return webbrowser.open(link)
         if item is None or not os.path.exists(item['path']):
             return False
-        if _is_openable(item['path']):
+        if is_openable(item['path']):
             os.startfile(item['path'])
         else:
             self.reveal_item(item_id)
@@ -329,7 +328,7 @@ class DesktopWindow:
         self._quitting = threading.Event()
         self._window = webview.create_window(
             WINDOW_TITLE,
-            _asset_server(),
+            asset_server('desktop.html'),
             js_api=api,
             width=1000,
             height=700,
@@ -367,7 +366,8 @@ class DesktopWindow:
 
     def quit(self):
         self._quitting.set()
-        self._window.destroy()
+        for window in list(webview.windows):
+            window.destroy()
 
     def run(self):
         webview.start(icon=os.path.join(STATIC_DIR, 'icon.ico'))
