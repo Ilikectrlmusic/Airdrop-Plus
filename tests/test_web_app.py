@@ -231,9 +231,9 @@ class WebAppTests(unittest.TestCase):
         self.addCleanup(listener.close)
         threading.Thread(target=listener.run, daemon=True).start()
 
-        def answer(key, framing):
+        def answer(key, framing, address='/file/send'):
             with socket.create_connection(('127.0.0.1', listener.effective_port), timeout=0.5) as conn:
-                conn.sendall(f'POST /file/send HTTP/1.1\r\nHost: x\r\nAuthorization: {key}\r\n{framing}\r\n\r\n'.encode())
+                conn.sendall(f'POST {address} HTTP/1.1\r\nHost: x\r\nAuthorization: {key}\r\n{framing}\r\n\r\n'.encode())
                 try:
                     return conn.recv(200).split(b'\r\n')[0]
                 except TimeoutError:
@@ -243,6 +243,9 @@ class WebAppTests(unittest.TestCase):
             with self.subTest(framing):
                 self.assertIn(b'400', answer('wrong', framing))
                 self.assertEqual(answer('test', framing), b'waiting for the body')
+                self.assertIn(b'400', answer('', framing, '/shortcut?k=wrong'))
+                self.assertIn(b'400', answer('', framing, '/file/send?k=test'))
+                self.assertEqual(answer('', framing, '/shortcut?k=test'), b'waiting for the body')
 
     def test_progress_follows_the_bytes_of_an_upload(self):
         listener = self.server.listen('127.0.0.1', 0)
@@ -319,6 +322,37 @@ class WebAppTests(unittest.TestCase):
             self.assertEqual(self.notified(), ['copied'])
             self.client.post('/file/send', data={'file': (io.BytesIO(b'as a file'), 'Text.txt')}, headers=KEY)
             self.assertEqual(self.notified(), ['as a file'])
+
+    def shortcut(self, name, data=b'hello', key='test'):
+        return self.client.post('/shortcut', query_string={'k': key}, data={'file': (io.BytesIO(data), name)})
+
+    def test_shortcut_needs_only_an_address_and_gets_words_to_show(self):
+        self.server.config.key = 'a&b+c%41/é'
+        for key in ('', 'test'):
+            with self.subTest(key=key):
+                answer = self.shortcut('a.pdf', key=key)
+                self.assertEqual((answer.status_code, answer.mimetype), (401, 'text/plain'))
+                self.assertIn('Scan the code', answer.text)
+        self.assertEqual(self.client.post('/file/send', query_string={'k': self.server.config.key}).status_code, 401)
+        self.assertEqual(os.listdir(self.dir.name), [])
+        with patch('server.socket.gethostname', return_value='Desk PC'):
+            self.assertEqual(self.shortcut('a.pdf', key=self.server.config.key).text, 'a.pdf is on Desk PC')
+            with patch('server.ClipboardUtil.set_text', return_value=(True, None)) as copy:
+                self.assertEqual(self.shortcut('Text.txt', key=self.server.config.key).text, 'Text is on Desk PC')
+        copy.assert_called_once_with('hello')
+        self.assertEqual(os.listdir(self.dir.name), ['a.pdf'])
+
+    def test_files_shared_together_make_one_notification(self):
+        with patch.object(Server, 'SHORTCUT_PAUSE', 0.3):
+            for name in ('one.pdf', 'two.pdf', 'three.pdf'):
+                self.shortcut(name)
+            self.server._submit_notify.assert_not_called()
+            time.sleep(0.6)
+            self.assertEqual(self.notified(), ['one.pdf', 'two.pdf', 'three.pdf'])
+            self.shortcut('four.pdf')
+            time.sleep(0.6)
+            self.assertEqual(self.notified(), ['four.pdf'])
+        self.assertEqual(self.server._submit_notify.call_count, 2)
 
     def test_copied_files_can_be_pasted(self):
         paths = [self.file('one.txt'), self.file('रसीद 😀.pdf')]

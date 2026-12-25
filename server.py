@@ -85,6 +85,18 @@ def get_clipboard_dto(clipboard_type: ClipboardType, data: str):
     }
 
 
+SHORTCUT_PATH = '/shortcut'
+
+
+def sent_key(path: str, header: str | None, query: str) -> str | None:
+    """The key of a request. Only the Shortcut has it in the address, as that is the one thing it knows."""
+    return dict(urllib.parse.parse_qsl(query)).get('k') if path == SHORTCUT_PATH else header
+
+
+def _words(text: str, code: int = 200) -> tuple[flask.Response, int]:
+    return flask.Response(text, mimetype='text/plain'), code
+
+
 class Server:
     READ_AHEAD_BYTES = 64 * 1024
     STREAM_CHUNK_BYTES = 512 * 1024
@@ -94,6 +106,7 @@ class Server:
     MAX_UPLOAD_BYTES = 64 * 1024 ** 3
     MAX_BODY_WITHOUT_KEY = 1024 * 1024
     KEY_TOAST_SECONDS = 60.0
+    SHORTCUT_PAUSE = 2.0
     MAX_NAME_LENGTH = 180
     CLIPBOARD_EXTENSIONS = {'.txt', '.text', '.rtf', '.htm', '.html'}
 
@@ -107,6 +120,10 @@ class Server:
         # The files of the running transfer.
         # ponytail: one phone sends at a time. With two, one card can name files of both; a tuple per phone would fix it.
         self._arrived: tuple[dict, ...] = ()
+        # Files from the Shortcut nobody was told about yet.
+        self._shared: tuple[dict, ...] = ()
+        self._shared_lock = threading.Lock()
+        self._shared_timer = threading.Timer(0, self._tell_shared)
 
         self._notify_queue: queue.Queue = queue.Queue(maxsize=200)
         self._notify_thread = threading.Thread(
@@ -168,16 +185,49 @@ class Server:
             self._notify('The text was not copied', msg)
         return success, msg
 
-    def _file_arrived(self, path: str, batch: int) -> None:
-        """A whole file is here. With `batch`, tell about this many files, as it was the last one."""
+    def _list_file(self, path: str) -> dict:
         mark_if_program(path)
         name = os.path.basename(path)
         is_picture = is_image_name(name) and thumbnail(path)
-        item = self.hub.add('in', 'image' if is_picture else 'file', name, path=path, size=os.path.getsize(path))
-        self._arrived = (*self._arrived, item)
+        return self.hub.add('in', 'image' if is_picture else 'file', name, path=path, size=os.path.getsize(path))
+
+    def _shared_file_arrived(self, path: str) -> None:
+        """The Shortcut never says how many files come, so tell about all of them once it pauses."""
+        item = self._list_file(path)
+        with self._shared_lock:
+            self._shared_timer.cancel()
+            self._shared = (*self._shared, item)
+            self._shared_timer = threading.Timer(self.SHORTCUT_PAUSE, self._tell_shared)
+            self._shared_timer.daemon = True
+            self._shared_timer.start()
+
+    def _tell_shared(self) -> None:
+        with self._shared_lock:
+            items, self._shared = self._shared, ()
+        if items:
+            self._submit_notify(self.notifier.show_received, items)
+
+    def _file_arrived(self, path: str, batch: int) -> None:
+        """A whole file is here. With `batch`, tell about this many files, as it was the last one."""
+        self._arrived = (*self._arrived, self._list_file(path))
         self.hub.step_incoming()
         if batch > 0:
             self._submit_notify(self.notifier.show_received, self._arrived[-batch:])
+
+    def _take_upload(self, file, as_file: bool) -> tuple[str | None, str]:
+        """Return the text an upload carries, or else the path it is saved under."""
+        filename = self.sanitize_upload_filename(file.filename or '') or 'untitled.bin'
+        head = file.stream.read(self.READ_AHEAD_BYTES)
+        if not as_file and self.should_convert_upload_to_clipboard(filename, head):
+            head += file.stream.read(max(0, self.MAX_CLIPBOARD_UPLOAD_BYTES - len(head)) + 1)
+            if len(head) <= self.MAX_CLIPBOARD_UPLOAD_BYTES:
+                text = self.extract_upload_text(filename, head)
+                if text is not None:
+                    return text, ''
+
+        path = os.path.join(self.config.save_path, utils.avoid_duplicate_filename(self.config.save_path, filename))
+        self._write_upload_stream(file.stream, path, head)
+        return None, path
 
     def _write_upload_stream(self, file_stream, file_path: str, head_bytes: bytes):
         with open(file_path, 'wb') as f:
@@ -199,7 +249,7 @@ class Server:
                 # Waitress stores the whole body on disk before the app sees the request,
                 # so large uploads have to prove the key while only the headers are in.
                 super().parse_header(header_plus)
-                if key_matches(self.headers.get('AUTHORIZATION'), server_config.key):
+                if key_matches(sent_key(self.path, self.headers.get('AUTHORIZATION'), self.query), server_config.key):
                     if self.path in ('/file/send', '/api/upload') and self.content_length:
                         hub.follow_upload(self.progress)
                 elif self.chunked or self.content_length > limit:
@@ -361,15 +411,18 @@ class Server:
                 return
 
             from_web_app = request.path.startswith('/api/')
-            if not key_matches(request.headers.get('Authorization'), self.config.key):
+            query = request.query_string.decode('ascii', 'replace')
+            if not key_matches(sent_key(request.path, request.headers.get('Authorization'), query), self.config.key):
                 # The web app shows its own pairing screen, so only the Shortcut needs a toast.
                 if not from_web_app and time.monotonic() - self._last_key_toast > self.KEY_TOAST_SECONDS:
                     self._last_key_toast = time.monotonic()
-                    self._notify('The iOS Shortcut has the wrong key', 'Enter the key from Settings in the Shortcut.')
+                    self._notify('The iOS Shortcut has the wrong key', 'Set it up again from Connect phone.')
+                if request.path == SHORTCUT_PATH:
+                    return _words('This PC has a new key. Scan the code for the Shortcut on the PC again.', 401)
                 return Result.error(msg='Key mismatch', code=401)
 
             self.hub.seen(device_name(request.headers.get('User-Agent', '')), checking_in=request.path == '/api/state')
-            if from_web_app:
+            if from_web_app or request.path == SHORTCUT_PATH:
                 return
 
             version = request.headers.get('ShortcutVersion')
@@ -406,35 +459,28 @@ class Server:
             if 'file' not in request.files:
                 return Result.error(msg='File is missing')
 
-            file = request.files['file']
-            filename = self.sanitize_upload_filename(file.filename or '')
-            if filename == '':
-                filename = 'untitled.bin'
-
             notify_content = request.form.get('notify_content', '')
-            head_bytes = file.stream.read(self.READ_AHEAD_BYTES)
-            buffered_bytes = head_bytes
-
             # The Shortcut sends copied text as a file. The web app sends real files and says so.
-            as_file = request.form.get('as_file') == '1'
-            if not as_file and self.should_convert_upload_to_clipboard(filename, head_bytes):
-                max_extra = max(0, self.MAX_CLIPBOARD_UPLOAD_BYTES - len(head_bytes))
-                probe_bytes = file.stream.read(max_extra + 1)
-                buffered_bytes = head_bytes + probe_bytes
-
-                if len(buffered_bytes) <= self.MAX_CLIPBOARD_UPLOAD_BYTES:
-                    text = self.extract_upload_text(filename, buffered_bytes)
-                    if text is not None:
-                        self.hub.step_incoming()
-                        success, msg = self._receive_text(text)
-                        return Result.success(msg='Sent successfully') if success else Result.error(msg=msg)
-
-            new_filename = utils.avoid_duplicate_filename(self.config.save_path, filename)
-            file_path = os.path.join(self.config.save_path, new_filename)
-            self._write_upload_stream(file.stream, file_path, buffered_bytes)
+            text, file_path = self._take_upload(request.files['file'], as_file=request.form.get('as_file') == '1')
+            if text is not None:
+                self.hub.step_incoming()
+                success, msg = self._receive_text(text)
+                return Result.success(msg='Sent successfully') if success else Result.error(msg=msg)
             # Never more than the phone names, in case it did not announce this transfer.
             self._file_arrived(file_path, batch=len(notify_content.splitlines()))
             return Result.success(msg='Sent successfully')
+
+        @self.blueprint.route(SHORTCUT_PATH, methods=['POST'])
+        def take_from_shortcut():
+            """This address is all the Shortcut knows. It shows the words it gets back."""
+            if 'file' not in request.files:
+                return _words('Nothing arrived. Share a file, or copy something first.', 400)
+            text, file_path = self._take_upload(request.files['file'], as_file=False)
+            if text is None:
+                self._shared_file_arrived(file_path)
+                return _words(f'{os.path.basename(file_path)} is on {socket.gethostname()}')
+            success, msg = self._receive_text(text)
+            return _words(f'Text is on {socket.gethostname()}') if success else _words(msg, 500)
 
         @self.blueprint.route('/file/receive', methods=['POST'])
         def receive_file():
