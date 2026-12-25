@@ -15,7 +15,7 @@ EDGE = Path(os.environ['ProgramFiles(x86)'], 'Microsoft', 'Edge', 'Application',
 WINDOWS_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 DRAWN_SIZE = 1024
 TILE_SIZE = 512
-DRAWING_SIZE_ON_TILE = 380
+DRAWING_SIZE_ON_TILE = 408
 
 
 def draw(svg: Path) -> Image.Image:
