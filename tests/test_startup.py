@@ -36,6 +36,14 @@ class InstalledAppTests(unittest.TestCase):
         self.assertEqual((first.is_first_run, updated.is_first_run), (True, False))
         self.assertEqual(updated.version, '1.8')
 
+    def test_first_start_saves_device_code_and_key_in_one_go(self):
+        # With only the device code saved, the next start would take the public key for the user's own.
+        with patch('config.os.replace', side_effect=os.replace) as save:
+            first = self.start()
+        save.assert_called_once()
+        again = self.start()
+        self.assertEqual((again.device_id, again.key), (first.device_id, first.key))
+
     def test_an_interrupted_save_keeps_the_old_settings(self):
         config = self.start()
         with patch('config.os.replace', side_effect=OSError('power cut')), self.assertRaises(OSError):

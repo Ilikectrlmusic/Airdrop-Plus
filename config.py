@@ -50,16 +50,23 @@ class Config:
         self.startup_notify = self.config.get('config', 'startup_notify', fallback='1').strip() != '0'
         self.show_icon = self.config.get('config', 'show_icon', fallback='1').strip() != '0'
 
-        self.device_id = self._load_or_create_device_id()
         self.auto_start = self.config.get('config', 'auto_start', fallback='1').strip() != '0'
-        self.is_first_run = self._first_run
         self.phone_name = self.config.get('config', 'phone_name', fallback='').strip()
-        if self.is_first_run and self.key == DEFAULT_KEY:
+        self.device_id = self.config.get('config', 'device_id', fallback='').strip().lower()
+        self.is_first_run = not self._is_valid_device_id(self.device_id)
+        if self.is_first_run:
+            self._make_identity()
+
+    def _make_identity(self) -> None:
+        """This PC's own device code and key, saved together: with only the first, the public key would stay."""
+        self.device_id = self._new_device_id()
+        if self.key == DEFAULT_KEY:
             self.key = self.new_key()
-            try:
-                self._persist_config_key('key', self.key)
-            except PermissionError:
-                pass
+        try:
+            self._persist_config_updates({'device_id': self.device_id, 'key': self.key})
+        except PermissionError:
+            # If config.ini is read-only, keep running with them in memory.
+            pass
 
     @staticmethod
     def new_key() -> str:
@@ -83,20 +90,6 @@ class Config:
     def _new_device_id() -> str:
         alphabet = string.ascii_lowercase + string.digits
         return ''.join(secrets.choice(alphabet) for _ in range(6))
-
-    def _load_or_create_device_id(self) -> str:
-        raw = self.config.get('config', 'device_id', fallback='').strip().lower()
-        if self._is_valid_device_id(raw):
-            self._first_run = False
-            return raw
-        self._first_run = True
-        device_id = self._new_device_id()
-        try:
-            self._persist_config_key('device_id', device_id)
-        except PermissionError:
-            # If config.ini is read-only, keep running with the generated ID in memory.
-            pass
-        return device_id
 
     def set_auto_start(self, enabled: bool):
         normalized = bool(enabled)

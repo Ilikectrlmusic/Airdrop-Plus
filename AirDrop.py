@@ -20,6 +20,32 @@ from startup import BACKGROUND_FLAG, repair_startup
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
+def _show_running_copy():
+    """Bring up the window of the copy that is already running, which may itself still be starting."""
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        handle = running_window()
+        if handle:
+            bring_to_front(handle)
+            return
+        time.sleep(0.2)
+    create_notifier(basic=False).notify('AirDrop is already running', 'It works in the background, without a window.')
+
+
+def _leave_if_running():
+    if utils.is_first_copy():
+        return
+    if BACKGROUND_FLAG not in sys.argv:
+        _show_running_copy()
+    sys.exit()
+
+
+if __name__ == '__main__':
+    # Before the settings are read: the first start makes the key, and of two copies each would make its own.
+    utils.wait_for_parent_restart_exit()
+    _leave_if_running()
+
+
 def _choose_notifier() -> INotifier:
     """The animated card, except without a window, where only Windows' own notifications work."""
     if not config.show_icon or config.basic_notifier:
@@ -193,25 +219,7 @@ def run_ui():
             mdns_advertiser.stop()
 
 
-def _show_running_copy():
-    """Bring up the window of the copy that is already running, which may itself still be starting."""
-    deadline = time.monotonic() + 10
-    while config.show_icon and time.monotonic() < deadline:
-        handle = running_window()
-        if handle:
-            bring_to_front(handle)
-            return
-        time.sleep(0.2)
-    create_notifier(config.basic_notifier).notify(
-        'AirDrop is already running', 'It works in the background, without a window.')
-
-
 def start_server():
-    if not utils.is_first_copy():
-        if BACKGROUND_FLAG not in sys.argv:
-            _show_running_copy()
-        sys.exit()
-
     if not config.is_first_run:
         repair_startup(config.auto_start)
 
@@ -253,6 +261,5 @@ def run_main_loop():
 
 
 if __name__ == '__main__':
-    utils.wait_for_parent_restart_exit()
     start_server()
     run_main_loop()
