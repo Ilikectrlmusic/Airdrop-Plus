@@ -8,18 +8,22 @@ const POLL_MS = 2000;
 const TIMEOUT_MS = 4000;
 const PULL_TO_PICK = 64;
 const RESUMES = 5; // in a row, without any piece arriving in between
+const PATIENCE_MS = 3000;
 const KEY_STORE = 'airdrop-key';
+const PC_STORE = 'airdrop-pc'; // its name and addresses
 
 const app = {
   key: '',
   link: 'connecting', // connecting, live, offline
   send: 'idle', // idle, sending, failed
   pc: t('yourPc'),
+  name: '', // the address of the PC that stays the same in every network
   rev: '',
   hosts: '',
   outside: '',
   items: null,
   misses: 0,
+  heard: false, // from the PC, since the page was opened
   queue: [],
   total: 0,
   sentCount: 0,
@@ -51,6 +55,7 @@ function setLink(link) {
   app.link = link;
   document.body.dataset.link = link;
   $('#pc-note').textContent = t(link === 'live' ? 'connected' : link);
+  $('#pc-screen').replaceChildren(...(link === 'offline' ? [icon('wifi')] : []));
   thread.setTaut(link === 'live');
   if (app.send === 'idle') idleHint();
 }
@@ -59,16 +64,35 @@ function setLink(link) {
     in a Safari sheet with a button to close it, and the PC has two: its number and its name. */
 const installed = navigator.standalone === true;
 const isApple = 'standalone' in navigator;
+const at = (host) => `http://${host}:${location.port}`;
+const answers = (host) => fetch(`${at(host)}/device/info`, { mode: 'no-cors', signal: AbortSignal.timeout(TIMEOUT_MS) }).then(() => true, () => false);
 async function findOutside([number, name]) {
-  const at = (host) => `http://${host}:${location.port}`;
   if (location.hostname !== number) return at(number);
   // Some networks do not pass on names, which is why this page uses the number.
-  const known = await fetch(`${at(name)}/device/info`, { mode: 'no-cors', signal: AbortSignal.timeout(TIMEOUT_MS) }).then(() => true, () => false);
-  return known ? at(name) : '';
+  return (await answers(name)) ? at(name) : '';
+}
+
+/** On another network, such as the hotspot of the phone, the PC has another number. Its name stays. */
+async function findMoved() {
+  const { name } = app;
+  const here = Boolean(name) && name !== location.hostname && await answers(name);
+  if (app.link !== 'offline' || app.send !== 'idle' || here === !$('#away-go').hidden) return;
+  $('#away-go').href = `${at(name)}/app#k=${encodeURIComponent(app.key)}`;
+  $('#away-go').hidden = !here;
+  $('#away-ways').hidden = $('#away-note').hidden = here;
+  idleHint();
 }
 
 /** The phone kept this page, so it may be older than the app on the PC. Loading it again gets the new one. */
 const isOutdated = (build) => !import.meta.url.includes(`/${build}/`) && app.send === 'idle' && !$('dialog[open]');
+
+/** Opened, or opened again: maybe far from the PC by now. Say so soon, and not only after a few missed answers. */
+let patience;
+function expectPc() {
+  app.heard = false;
+  clearTimeout(patience);
+  patience = setTimeout(() => { if (!app.heard && app.send !== 'sending') setLink('offline'); }, PATIENCE_MS);
+}
 
 let pollTimer;
 async function poll() {
@@ -79,6 +103,7 @@ async function poll() {
     const { data } = await response.json();
     if (isOutdated(data.build)) return location.reload();
     app.misses = 0;
+    app.heard = true;
     app.rev = data.rev;
     if (installed && String(data.hosts) !== app.hosts) {
       app.hosts = String(data.hosts);
@@ -87,7 +112,11 @@ async function poll() {
         if (!outside) app.hosts = ''; // ask again next time
       });
     }
-    if (data.pc) $('#pc-name').textContent = app.pc = data.pc;
+    if (data.pc) {
+      $('#pc-name').textContent = app.pc = data.pc;
+      app.name = data.hosts[1];
+      writeStore(PC_STORE, JSON.stringify({ pc: app.pc, name: app.name }));
+    }
     setLink('live');
     if (data.items) applyItems(data.items);
     // The phone was locked or lost the Wi-Fi. The PC is back, so go on without asking.
@@ -99,6 +128,7 @@ async function poll() {
     // One slow answer is normal on Wi-Fi, two in a row is an outage. Uploads can hog the line.
     app.misses += 1;
     if (app.misses > 1 && app.send !== 'sending') setLink('offline');
+    if (app.link === 'offline') findMoved();
   }
   pollTimer = setTimeout(poll, POLL_MS);
 }
@@ -106,13 +136,16 @@ async function poll() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   if (app.send === 'sending') stayAwake(); // iOS stops the video when the page is out of sight
-  if (app.key) poll();
+  if (!app.key) return;
+  expectPc();
+  poll();
 });
 
 // ---- pairing ---------------------------------------------------------------
 
-const readStore = () => { try { return localStorage.getItem(KEY_STORE); } catch { return null; } };
-const writeStore = (key) => { try { localStorage.setItem(KEY_STORE, key); } catch { /* private browsing: ask again next time */ } };
+const readStore = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
+const writeStore = (name, value) => { try { localStorage.setItem(name, value); } catch { /* private browsing: ask again next time */ } };
+Object.assign(app, JSON.parse(readStore(PC_STORE) ?? '{}'));
 
 /** Returns the HTTP status for a key, or 0 when the PC does not answer. */
 async function tryKey(key) {
@@ -121,7 +154,7 @@ async function tryKey(key) {
 
 function connect(key) {
   app.key = key;
-  writeStore(key);
+  writeStore(KEY_STORE, key);
   $('#pair').hidden = true;
   poll();
 }
@@ -137,7 +170,7 @@ async function start() {
   // The scanned link carries the key after '#', which browsers never send over the network.
   // It stays in the address on purpose: Add to Home Screen keeps the address but not the storage.
   const scanned = new URLSearchParams(location.hash.slice(1)).get('k');
-  const keys = [...new Set([scanned, readStore()].filter(Boolean))];
+  const keys = [...new Set([scanned, readStore(KEY_STORE)].filter(Boolean))];
   let unreachable = false;
   for (const key of keys) {
     const status = await tryKey(key);
@@ -178,7 +211,7 @@ function hint(title, note = '') {
 }
 
 function idleHint() {
-  if (app.link === 'offline') hint(t('offlineTitle'), t('offlineNote'));
+  if (app.link === 'offline') hint(t($('#away-go').hidden ? 'offlineTitle' : 'movedTitle'));
   else if (app.link === 'live') hint(t('pick'), t('pickNote'));
   else hint(t('connecting'));
 }
@@ -544,15 +577,19 @@ if (parseFloat(navigator.userAgent.match(/Version\/(\d+\.\d+)/)?.[1]) >= 27.2) {
   $('link[rel=apple-touch-icon]').href = '/static/touch-icon-clear.png';
 }
 
-for (const [id, key] of [['#pc-name', 'yourPc'], ['#pc-note', 'connecting'], ['#write', 'write'], ['#fetch', 'fetch'],
+for (const [id, key] of [['#pc-note', 'connecting'], ['#away-go', 'open'], ['#away-note', 'awayNote'], ['#write', 'write'], ['#fetch', 'fetch'],
   ['#inbox-title', 'inbox'], ['#composer-cancel', 'cancel'], ['#composer-send', 'send'], 
   ['#pair-title', 'pairTitle'], ['#pair-body', 'pairBody'], ['#pair-label', 'key'], ['#pair-go', 'connect']]) {
   $(id).textContent = t(key);
 }
+$('#away-ways').append(...[['wifi', 'joinWifi'], ['link', 'useHotspot']].map(([name, key]) => h('li', {}, h('span', { class: 'face' }, icon(name)),
+  h('div', { class: 'item-text' }, h('strong', {}, t(key)), h('span', {}, t(`${key}Note`))))));
+$('#pc-name').textContent = app.pc;
 $('#composer-text').placeholder = t('placeholder');
 $('#composer-text').setAttribute('aria-label', t('write'));
 $('#viewer-close').append(icon('close'));
 $('#viewer-close').setAttribute('aria-label', t('close'));
 setSend('idle');
 idleHint();
+expectPc();
 start();

@@ -5,7 +5,7 @@ body { overscroll-behavior-y: none; }
 main { min-height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; padding: 0 20px max(24px, env(safe-area-inset-bottom)); }
 .btn { min-height: 48px; border-radius: 24px; }
 
-.stage { position: relative; flex: 1 0 auto; display: grid; justify-items: center; grid-template-rows: auto auto minmax(120px, 1fr) auto auto auto; /* tag, PC, thread, puck, hint, actions */ padding-top: calc(env(safe-area-inset-top) + 28px); transition: min-height .7s var(--glide); }
+.stage { position: relative; flex: 1 0 auto; display: grid; justify-items: center; grid-template-rows: auto auto minmax(var(--slack, 120px), 1fr) auto auto auto; /* tag, PC, thread, puck, hint, actions */ padding-top: calc(env(safe-area-inset-top) + 28px); transition: min-height .7s var(--glide); }
 .thread { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .stage > :not(.thread) { position: relative; }
 
@@ -17,7 +17,7 @@ main { min-height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex
 .pc-tag strong { font: 600 19px/1.3 var(--display); max-width: 80vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-tag span { font-size: 14px; color: var(--ink-2); }
 
-.puck { grid-row: 4; width: 104px; height: 104px; border-radius: 52px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; translate: 0 var(--pull, 0); transition: translate .8s var(--spring); }
+.puck { grid-row: 4; width: 104px; height: 104px; border-radius: 52px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; translate: 0 var(--pull, 0); transition: translate .8s var(--spring), width .6s var(--glide), height .6s var(--glide); }
 .puck.held { transition: none; }
 .puck-face { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; background: var(--ink); color: var(--paper); transition: scale .6s var(--spring), background-color .3s; }
 .puck:active .puck-face { scale: .93; transition-duration: .1s; }
@@ -28,7 +28,7 @@ main { min-height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex
 [data-link='offline'] .puck-face, [data-link='connecting'] .puck-face { background: var(--well); color: var(--ink-3); }
 
 .hint { grid-row: 5; min-height: 72px; padding: 16px 0 6px; text-align: center; max-width: 34ch; }
-.hint strong { display: block; font: 600 19px/1.3 var(--display); font-variant-numeric: tabular-nums; }
+.hint strong { display: block; text-wrap: balance; font: 600 19px/1.3 var(--display); font-variant-numeric: tabular-nums; }
 .hint span { font-size: 14px; color: var(--ink-2); }
 
 .actions { grid-row: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; padding: 10px 0 4px; }
@@ -37,6 +37,20 @@ main { min-height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex
 [data-send='failed'] .actions { opacity: 1; pointer-events: auto; }
 [data-send='failed'] #discard { display: block; }
 [data-send='failed'] :is(#write, #fetch) { display: none; }
+
+/* Out of reach of the PC: how to get back to it, in place of the buttons. */
+.away { display: none; grid-row: 6; width: 100%; padding: 2px 0 4px; }
+[data-link='offline'][data-send='idle'] .away { display: grid; gap: 14px; animation: rise .7s var(--ease); }
+[data-link='offline'][data-send='idle'] .actions { display: none; }
+[data-link='offline'][data-send='idle'] .stage { --slack: 64px; }
+[data-link='offline'][data-send='idle'] .puck { width: 60px; height: 60px; }
+[data-link='offline'][data-send='idle'] .puck .icon { width: 24px; height: 24px; }
+[data-link='offline'][data-send='idle'] .hint { min-height: 0; }
+.away li { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.away .btn { margin-top: 10px; }
+.away p { font-size: 13px; color: var(--ink-2); text-align: center; }
+[data-link='offline'] .pc-screen .icon { color: var(--ink-3); animation: seek 2.4s ease-in-out infinite; }
+@keyframes seek { from { stroke-dashoffset: 30; } 45%, 75% { stroke-dashoffset: 0; opacity: 1; } to { stroke-dashoffset: 0; opacity: 0; } }
 
 .inbox { padding-top: 24px; animation: rise .7s var(--ease); }
 .inbox h2 { font-size: 16px; padding-bottom: 6px; }
