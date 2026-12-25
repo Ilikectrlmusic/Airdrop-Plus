@@ -301,6 +301,24 @@ class WebAppTests(unittest.TestCase):
                 snap = self.hub.snapshot()
                 self.assertFalse(snap['incoming'] or snap['phone']['online'])
 
+    def test_a_long_file_is_followed_for_as_long_as_it_grows(self):
+        with patch('hub.time.monotonic', return_value=0) as clock:
+            self.hub.begin_incoming(1)
+            arrived = 0.0
+            self.hub.follow_upload(lambda: arrived)
+            for minute in range(1, 6):
+                clock.return_value, arrived = minute * 60, minute / 10
+                self.assertEqual(self.hub.snapshot()['incoming'], {'total': 1, 'done': 0, 'part': arrived})
+            clock.return_value += 130
+            self.assertIsNone(self.hub.snapshot()['incoming'])
+
+    def test_a_new_transfer_starts_from_zero(self):
+        self.hub.begin_incoming(1)
+        self.hub.follow_upload(lambda: 0.4)
+        self.hub.stop_incoming()
+        self.hub.begin_incoming(2)
+        self.assertEqual(self.hub.snapshot()['incoming'], {'total': 2, 'done': 0, 'part': 0.0})
+
 
 class KeyTests(unittest.TestCase):
     def load(self, device_id, key):

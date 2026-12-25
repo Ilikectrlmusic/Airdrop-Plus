@@ -20,7 +20,7 @@ from PIL import Image, ImageOps
 MAX_ITEMS = 500
 MAX_TEXT_CHARS = 200_000
 ONLINE_SECONDS = 7.0
-# A Shortcut says nothing while a long file uploads. The web app checks in every 2 seconds.
+# A Shortcut says nothing between two files. The web app checks in every 2 seconds.
 SHORTCUT_SILENCE_SECONDS = 120.0
 WEB_APP_SILENCE_SECONDS = 15.0
 # JPEG can be read at a reduced size, everything else has to be unpacked completely first.
@@ -198,12 +198,14 @@ class Hub:
 
     def begin_incoming(self, total: int) -> None:
         with self._lock:
-            self._incoming = {'total': total, 'done': 0, 'at': time.monotonic()}
+            now = time.monotonic()
+            self._incoming = {'total': total, 'done': 0, 'part': 0.0, 'at': now, 'moved': now}
+            self._upload = None
             self.rev += 1
 
     def stop_incoming(self) -> None:
         with self._lock:
-            self._incoming = None
+            self._incoming = self._upload = None
             self.rev += 1
 
     def step_incoming(self) -> None:
@@ -227,22 +229,21 @@ class Hub:
         started, phone = self._incoming['at'], self._phone or {}
         from_web_app = phone.get('checked_in', float('-inf')) >= started
         patience = WEB_APP_SILENCE_SECONDS if from_web_app else SHORTCUT_SILENCE_SECONDS
-        return now - max(started, phone.get('at', started)) < patience
+        return now - max(started, self._incoming['moved'], phone.get('at', started)) < patience
 
     def snapshot(self) -> dict:
         now = time.monotonic()
         with self._lock:
+            part = self._upload() if self._upload else 0.0
+            if self._incoming and part != self._incoming['part']:
+                self._incoming = {**self._incoming, 'part': part, 'moved': now}
             if self._incoming and not self._still_incoming(now):
-                self._incoming = None
-            incoming, phone, upload = self._incoming, self._phone, self._upload
+                self._incoming = self._upload = None
+            incoming, phone = self._incoming, self._phone
             return {
                 'rev': self.rev,
                 'items': list(self._items),
-                'incoming': incoming and {
-                    'total': incoming['total'],
-                    'done': incoming['done'],
-                    'part': upload() if upload else 0.0,
-                },
+                'incoming': incoming and {name: incoming[name] for name in ('total', 'done', 'part')},
                 'phone': phone and {
                     'name': phone['name'],
                     'online': incoming is not None or now - phone['at'] < ONLINE_SECONDS,

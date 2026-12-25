@@ -78,7 +78,9 @@ class Server:
         self.notifier = notifier
         self.hub = hub or Hub()
         self._last_key_toast = float('-inf')
-        self._arrived: tuple[dict, ...] = ()  # the files of the running transfer
+        # The files of the running transfer.
+        # ponytail: one phone sends at a time. With two, one card can name files of both; a tuple per phone would fix it.
+        self._arrived: tuple[dict, ...] = ()
 
         self._notify_queue: queue.Queue = queue.Queue(maxsize=200)
         self._notify_thread = threading.Thread(
