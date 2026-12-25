@@ -2,10 +2,10 @@ import configparser
 import os
 import re
 import secrets
-import shutil
 import string
 import sys
 import threading
+import winreg
 
 # Shipped in config.ini and in the public Shortcut, so it protects nothing.
 DEFAULT_KEY = '123456'
@@ -14,6 +14,32 @@ KEY_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 KEY_LENGTH = 8
 # 'system' follows Windows.
 THEMES = ('system', 'light', 'dark')
+# Where Windows notes the folder of AirDrop Plus, the app this one grew from.
+OLD_APP = (winreg.HKEY_LOCAL_MACHINE,
+           r'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{9D2C8B7E-6F5B-4F80-B5ED-790A4D56FBA9}_is1')
+
+
+def old_settings() -> dict[str, str]:
+    """What to take over from AirDrop Plus on this PC, so a phone that was set up with it stays connected."""
+    old = configparser.ConfigParser(interpolation=None)
+    try:
+        with winreg.OpenKey(*OLD_APP) as entry:
+            folder = winreg.QueryValueEx(entry, 'InstallLocation')[0]
+        old.read([os.path.join(folder, inner, 'config', 'config.ini') for inner in ('', '_internal')], encoding='utf-8')
+        found = {name: value.strip() for name, value in old['config'].items() if '\n' not in value}
+    except (OSError, KeyError, UnicodeDecodeError, configparser.Error):
+        return {}
+    port, key = found.get('port', ''), found.get('key', '')
+    has_own_key = key not in ('', DEFAULT_KEY)  # everybody knows the other one, so that phone has to pair again
+    good = {
+        'key': has_own_key,
+        'device_id': has_own_key and Config.is_valid_device_id(found.get('device_id', '').lower()),
+        'port': port.isdecimal() and 0 < int(port) < 65536,
+        'save_path': os.path.isdir(found.get('save_path', '')),
+        'auto_start': found.get('auto_start') in ('0', '1'),
+        'startup_notify': found.get('startup_notify') in ('0', '1'),
+    }
+    return {name: found[name] for name, is_good in good.items() if is_good}
 
 
 def own_copy(shipped_path: str) -> str:
@@ -21,13 +47,15 @@ def own_copy(shipped_path: str) -> str:
 
     The installed app keeps them outside its own folder, so an update never resets the key or the device code.
     """
-    if getattr(sys, 'frozen', False):
+    installed = getattr(sys, 'frozen', False)
+    if installed:
         path = os.path.join(os.environ['APPDATA'], 'AirDrop', 'config.ini')
     else:
         path = os.path.join(os.path.dirname(shipped_path), 'config.local.ini')
     if not os.path.exists(path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        shutil.copyfile(shipped_path, path)
+        with open(shipped_path, encoding='utf-8') as shipped, open(path, 'w', encoding='utf-8') as own:
+            own.write(Config.with_updates(shipped.read(), old_settings() if installed else {}))
     return path
 
 
@@ -57,7 +85,7 @@ class Config:
         self.theme = theme if theme in THEMES else THEMES[0]
         self.phone_name = self.config.get('config', 'phone_name', fallback='').strip()
         self.device_id = self.config.get('config', 'device_id', fallback='').strip().lower()
-        self.is_first_run = not self._is_valid_device_id(self.device_id)
+        self.is_first_run = not self.is_valid_device_id(self.device_id)
         if self.is_first_run:
             self._make_identity()
 
@@ -87,7 +115,7 @@ class Config:
             pass
 
     @staticmethod
-    def _is_valid_device_id(value: str) -> bool:
+    def is_valid_device_id(value: str) -> bool:
         return bool(re.fullmatch(r'[a-z0-9]{6}', value))
 
     @staticmethod
@@ -191,13 +219,14 @@ class Config:
                     content = f.read()
             except FileNotFoundError:
                 content = ''
-            self._write_config_content(self._build_updated_config_content(content, updates))
+            self._write_config_content(self.with_updates(content, updates))
         if not self.config.has_section('config'):
             self.config.add_section('config')
         for update_key, update_value in updates.items():
             self.config.set('config', update_key, update_value)
 
-    def _build_updated_config_content(self, content: str, updates: dict[str, str]) -> str:
+    @staticmethod
+    def with_updates(content: str, updates: dict[str, str]) -> str:
         newline = '\r\n' if '\r\n' in content else '\n'
         lines = content.splitlines()
         in_config_section = False

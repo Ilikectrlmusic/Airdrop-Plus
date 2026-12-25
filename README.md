@@ -84,7 +84,7 @@ A small card shows each arrival at the bottom right of the screen. **Copy** puts
 
 Both devices have to be on the same Wi-Fi, or the PC on the hotspot of the iPhone. If the page does not load, choose "Not loading? Use the IP address". To put the page on the Home Screen, choose Share in Safari, then Add to Home Screen.
 
-AirDrop starts with Windows. To update, run the newest setup file: the key, the device code and the paired phone stay. Uninstalling leaves the settings in `%APPDATA%\AirDrop`.
+AirDrop starts with Windows. To update, run the newest setup file: the key, the device code and the paired phone stay. If AirDrop Plus is on the PC, AirDrop takes over its key, device code, port and folder, so the phone stays connected. Only the public key 123456 is replaced. Uninstalling leaves the settings in `%APPDATA%\AirDrop`.
 
 ## Set up the iOS Shortcut
 

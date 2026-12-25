@@ -51,6 +51,35 @@ class InstalledAppTests(unittest.TestCase):
             config.remember_phone('iPhone')
         self.assertEqual(self.start().device_id, config.device_id)
 
+    def old_app(self, **settings):
+        """AirDrop Plus, as its setup file leaves it on a PC."""
+        folder, entry = os.path.join(self.appdata, 'AirDrop Plus'), f'Software\\AirDrop-test-{uuid.uuid4()}'
+        os.makedirs(os.path.join(folder, '_internal', 'config'))
+        with open(os.path.join(folder, '_internal', 'config', 'config.ini'), 'w', encoding='utf-8') as f:
+            f.write('; key: 密钥\n[config]\n' + ''.join(f'{name} = {value}\n' for name, value in settings.items()))
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, entry) as key:
+            winreg.SetValueEx(key, 'InstallLocation', 0, winreg.REG_SZ, folder + '\\')
+        self.addCleanup(winreg.DeleteKey, winreg.HKEY_CURRENT_USER, entry)
+        patcher = patch('config.OLD_APP', (winreg.HKEY_CURRENT_USER, entry))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_a_phone_set_up_with_airdrop_plus_stays_connected(self):
+        self.old_app(key='my-old-key', device_id='abc123', port=6000, save_path=self.appdata, auto_start=0)
+        first = self.start()
+        self.assertEqual((first.key, first.device_id, first.port, first.save_path, first.auto_start, first.is_first_run),
+                         ('my-old-key', 'abc123', 6000, self.appdata, False, False))
+        first.set_key('changed')
+        self.assertEqual(self.start().key, 'changed')  # only taken over once
+
+    def test_the_public_key_and_broken_values_of_airdrop_plus_stay_behind(self):
+        self.old_app(key=DEFAULT_KEY, device_id='abc123', port='x', save_path='Q:\\gone', auto_start=1)
+        first = self.start()
+        self.assertNotIn(first.key, (DEFAULT_KEY, ''))
+        self.assertNotEqual(first.device_id, 'abc123')
+        self.assertEqual((first.port, first.is_first_run), (53843, True))
+        self.assertNotEqual(first.save_path, 'Q:\\gone')
+
     def test_startup_entry_follows_the_setting(self):
         with patch('startup.set_startup_enabled') as write:
             repair_startup(True)

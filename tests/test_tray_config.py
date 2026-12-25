@@ -31,7 +31,7 @@ class TrayConfigTests(unittest.TestCase):
 
     def test_gui_save_preserves_config_only_setting(self):
         cfg = self.load_config('0')
-        result = cfg._build_updated_config_content('[config]\nshow_icon = 0\nkey = old\n', {'key': 'new'})
+        result = cfg.with_updates('[config]\nshow_icon = 0\nkey = old\n', {'key': 'new'})
         self.assertIn('show_icon = 0', result)
         self.assertIn('key = new', result)
 
