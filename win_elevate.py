@@ -6,7 +6,6 @@ import sys
 
 
 ELEVATED_TASK_FLAG = "--airdrop-elevated-task"
-TASK_WRITE_CONFIG = "write-config"
 TASK_CONFIGURE_FIREWALL = "configure-firewall"
 
 SEE_MASK_NOCLOSEPROCESS = 0x00000040

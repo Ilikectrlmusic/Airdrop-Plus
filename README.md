@@ -71,7 +71,7 @@ The Shortcut asks for the device code, port and key. All three are shown in the 
 
 ## Configuration
 
-The folder, startup options, key and port are in Settings; the rest is only in the file. The file is `config/config.local.ini` when run from source (created on first start, ignored by git) and `_internal/config/config.ini` in the packaged app. Restart after editing it by hand.
+The folder, startup options, key and port are in Settings; the rest is only in the file. The file is `%APPDATA%\AirDrop\config.ini`, so updates keep it, or `config/config.local.ini` when run from source (ignored by git). Both are created on first start. Restart after editing it by hand.
 
 | Name | Meaning |
 | --- | --- |
@@ -81,7 +81,7 @@ The folder, startup options, key and port are in Settings; the rest is only in t
 | `device_id` | Six-character device code, created on first start. |
 | `auto_start` | Launch when Windows starts (`1` or `0`). |
 | `startup_notify` | Show a notification when the app starts (`1` or `0`). |
-| `show_icon` | Show the tray icon (`1`) or hide it (`0`). When hidden, open the window by starting the app again. |
+| `show_icon` | Set to `0` to run without a tray icon and without a window. |
 | `basic_notifier` | Set to `1` if notifications do not show up. |
 
 ## Security

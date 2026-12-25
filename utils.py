@@ -5,6 +5,11 @@ import ipaddress
 
 import psutil
 import imghdr
+import win32api
+import win32event
+import winerror
+
+_instance_locks = []
 
 
 def avoid_duplicate_filename(save_path, filename):
@@ -15,15 +20,16 @@ def avoid_duplicate_filename(save_path, filename):
         counter += 1
     return filename
 
-def is_program_running():
-    program_name = "AirDrop.exe"
-    count: int = 0
-    for process in psutil.process_iter((['name'])):
-        if process.info['name'] == program_name:
-            count += 1
-            if count >= 2:  # this process is one of them
-                return True
-    return False
+
+def is_first_copy(name: str = 'AirDrop-running') -> bool:
+    """Take the app's lock. Of two copies started at the same moment, Windows gives it to exactly one."""
+    lock = win32event.CreateMutex(None, False, name)
+    if win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS:
+        return False
+    # Kept open until the process ends.
+    _instance_locks.append(lock)
+    return True
+
 
 def is_image_file(file_path):
     image_type = imghdr.what(file_path)

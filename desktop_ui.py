@@ -238,7 +238,6 @@ class Api:
                 save_path=save_path,
                 auto_start=auto_start,
                 startup_notify=bool(changes.get('startup_notify', cfg.startup_notify)),
-                elevate=True,
                 persist_device_id=True,
             )
             if cfg.key != old_key:

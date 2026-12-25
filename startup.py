@@ -1,3 +1,4 @@
+import logging
 import os
 import sys
 import winreg
@@ -17,15 +18,6 @@ def _build_startup_command(entry_script: Optional[str] = None) -> str:
     return f'"{sys.executable}" "{script_path}" {BACKGROUND_FLAG}'
 
 
-def is_startup_enabled() -> bool:
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ) as key:
-            winreg.QueryValueEx(key, VALUE_NAME)
-            return True
-    except FileNotFoundError:
-        return False
-
-
 def set_startup_enabled(enabled: bool, entry_script: Optional[str] = None):
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
         if enabled:
@@ -35,3 +27,17 @@ def set_startup_enabled(enabled: bool, entry_script: Optional[str] = None):
             winreg.DeleteValue(key, VALUE_NAME)
         except FileNotFoundError:
             pass
+
+
+def repair_startup(enabled: bool) -> None:
+    """Make the startup entry match the setting and point at this program.
+
+    An update, a moved folder or a cleanup tool can leave it missing or pointing nowhere.
+    """
+    if not getattr(sys, 'frozen', False):
+        # Started from source, which must not take over the installed app's entry.
+        return
+    try:
+        set_startup_enabled(enabled)
+    except OSError:
+        logging.exception('Could not update the startup entry')

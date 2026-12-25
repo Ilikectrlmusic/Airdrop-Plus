@@ -2,18 +2,10 @@ import configparser
 import os
 import re
 import secrets
+import shutil
 import string
-import tempfile
-
-from win_elevate import TASK_WRITE_CONFIG, run_elevated_task
-
-
-def write_config_content_from_file(source_path: str, destination_path: str):
-    with open(source_path, 'rb') as source_file:
-        content_bytes = source_file.read()
-    with open(destination_path, 'wb') as destination_file:
-        destination_file.write(content_bytes)
-
+import sys
+import threading
 
 # Shipped in config.ini and in the public Shortcut, so it protects nothing.
 DEFAULT_KEY = '123456'
@@ -22,10 +14,30 @@ KEY_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 KEY_LENGTH = 8
 
 
+def own_copy(shipped_path: str) -> str:
+    """Path of this PC's settings, made from the shipped ones at the first start.
+
+    The installed app keeps them outside its own folder, so an update never resets the key or the device code.
+    """
+    if getattr(sys, 'frozen', False):
+        path = os.path.join(os.environ['APPDATA'], 'AirDrop', 'config.ini')
+    else:
+        path = os.path.join(os.path.dirname(shipped_path), 'config.local.ini')
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        shutil.copyfile(shipped_path, path)
+    return path
+
+
 class Config:
-    def __init__(self, config_path):
+    def __init__(self, config_path, shipped_path=None):
+        self._write_lock = threading.Lock()
         self.config = configparser.ConfigParser(interpolation=None)
         self.config.read(config_path, encoding='utf-8')
+        shipped = configparser.ConfigParser(interpolation=None)
+        shipped.read(shipped_path or config_path, encoding='utf-8')
+        # The PC's own copy still names the version it was made with.
+        self.version = shipped.get('info', 'version')
 
         self.config_path = config_path
         self.key = self.config.get('config', 'key')
@@ -38,7 +50,6 @@ class Config:
         self.startup_notify = self.config.get('config', 'startup_notify', fallback='1').strip() != '0'
         self.show_icon = self.config.get('config', 'show_icon', fallback='1').strip() != '0'
 
-        self.version = self.config.get('info', 'version')
         self.device_id = self._load_or_create_device_id()
         self.auto_start = self.config.get('config', 'auto_start', fallback='1').strip() != '0'
         self.is_first_run = self._first_run
@@ -128,7 +139,6 @@ class Config:
         save_path: str | None,
         auto_start: bool,
         startup_notify: bool | None = None,
-        elevate: bool = False,
         persist_device_id: bool = False,
     ):
         normalized_key = (key or '').strip()
@@ -158,28 +168,27 @@ class Config:
             updates['save_path'] = '' if is_default else normalized_path
         if persist_device_id:
             updates['device_id'] = self.device_id
-        self._persist_config_updates(updates, elevate=elevate)
+        self._persist_config_updates(updates)
         self.key = normalized_key
         self.port = normalized_port
         self.save_path = final_save_path
         self.auto_start = normalized_auto_start
         self.startup_notify = normalized_startup_notify
 
-    def _persist_config_key(self, key: str, value: str, elevate: bool = False):
-        self._persist_config_updates({key: value}, elevate=elevate)
+    def _persist_config_key(self, key: str, value: str):
+        self._persist_config_updates({key: value})
 
-    def _persist_config_updates(self, updates: dict[str, str], elevate: bool = False):
+    def _persist_config_updates(self, updates: dict[str, str]):
         if not updates:
             return
 
-        try:
-            with open(self.config_path, 'r', encoding='utf-8') as f:
-                content = f.read()
-        except FileNotFoundError:
-            content = ''
-
-        new_content = self._build_updated_config_content(content, updates)
-        self._write_config_content(new_content, elevate=elevate)
+        with self._write_lock:
+            try:
+                with open(self.config_path, 'r', encoding='utf-8') as f:
+                    content = f.read()
+            except FileNotFoundError:
+                content = ''
+            self._write_config_content(self._build_updated_config_content(content, updates))
         if not self.config.has_section('config'):
             self.config.add_section('config')
         for update_key, update_value in updates.items():
@@ -247,40 +256,11 @@ class Config:
             new_content += newline
         return new_content
 
-    def _write_config_content(self, new_content: str, elevate: bool = False):
-        try:
-            with open(self.config_path, 'w', encoding='utf-8', newline='') as f:
-                f.write(new_content)
-                return
-        except PermissionError:
-            if not elevate:
-                raise
-        if os.name != 'nt':
-            raise PermissionError(f'Permission denied while writing: {self.config_path}')
-        self._write_config_content_with_elevation(new_content)
-
-    def _write_config_content_with_elevation(self, new_content: str):
-        content_file = ''
-        try:
-            with tempfile.NamedTemporaryFile('w', encoding='utf-8', delete=False, newline='') as temp_content:
-                temp_content.write(new_content)
-                content_file = temp_content.name
-
-            exit_code = run_elevated_task(TASK_WRITE_CONFIG, content_file, self.config_path)
-            if exit_code != 0:
-                try:
-                    with open(self.config_path, 'r', encoding='utf-8') as check_file:
-                        if check_file.read() == new_content:
-                            return
-                except Exception:
-                    pass
-                raise PermissionError(
-                    f'Failed to write config.ini with administrator rights (exit code {exit_code}).'
-                )
-        finally:
-            for temp_path in (content_file,):
-                if temp_path and os.path.exists(temp_path):
-                    try:
-                        os.remove(temp_path)
-                    except OSError:
-                        pass
+    def _write_config_content(self, new_content: str):
+        # Written next to the file and swapped in, so a power cut never leaves half a file behind.
+        draft = self.config_path + '.new'
+        with open(draft, 'w', encoding='utf-8', newline='') as f:
+            f.write(new_content)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(draft, self.config_path)

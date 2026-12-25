@@ -1,11 +1,10 @@
 ﻿import os
-import shutil
 import sys
 import threading
 import time
 import urllib.request
 
-from config import Config, write_config_content_from_file
+from config import Config, own_copy
 from desktop_ui import Api, DesktopWindow, bring_to_front, running_window, tray_icon
 from firewall import configure_public_network_permission
 from hub import Hub, clear_clipboard_images
@@ -13,8 +12,8 @@ import utils
 from mdns import MdnsAdvertiser
 from notifier import create_notifier
 from server import Server
-from startup import BACKGROUND_FLAG
-from win_elevate import ELEVATED_TASK_FLAG, TASK_CONFIGURE_FIREWALL, TASK_WRITE_CONFIG
+from startup import BACKGROUND_FLAG, repair_startup
+from win_elevate import ELEVATED_TASK_FLAG, TASK_CONFIGURE_FIREWALL
 
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -26,12 +25,6 @@ def _handle_elevated_task_mode():
 
     task_name = sys.argv[2]
     try:
-        if task_name == TASK_WRITE_CONFIG:
-            if len(sys.argv) != 5:
-                raise ValueError("Invalid arguments for elevated config write.")
-            write_config_content_from_file(sys.argv[3], sys.argv[4])
-            sys.exit(0)
-
         if task_name == TASK_CONFIGURE_FIREWALL:
             if len(sys.argv) != 4:
                 raise ValueError("Invalid arguments for elevated firewall setup.")
@@ -46,19 +39,8 @@ def _handle_elevated_task_mode():
 _handle_elevated_task_mode()
 
 
-def _config_path() -> str:
-    bundled = os.path.join(SCRIPT_DIR, 'config', 'config.ini')
-    if getattr(sys, 'frozen', False):
-        return bundled
-    # Running from source: keep this PC's key and device code out of the tracked file.
-    local = os.path.join(SCRIPT_DIR, 'config', 'config.local.ini')
-    if not os.path.exists(local):
-        shutil.copyfile(bundled, local)
-    return local
-
-
-config_file_path = _config_path()
-config = Config(config_file_path)
+SHIPPED_CONFIG = os.path.join(SCRIPT_DIR, 'config', 'config.ini')
+config = Config(own_copy(SHIPPED_CONFIG), SHIPPED_CONFIG)
 hub = Hub()
 notifier = create_notifier(config.basic_notifier)
 mdns_advertiser: MdnsAdvertiser | None = None
@@ -207,21 +189,31 @@ def run_ui():
             mdns_advertiser.stop()
 
 
+def _show_running_copy():
+    """Bring up the window of the copy that is already running, which may itself still be starting."""
+    deadline = time.monotonic() + 10
+    while config.show_icon and time.monotonic() < deadline:
+        handle = running_window()
+        if handle:
+            bring_to_front(handle)
+            return
+        time.sleep(0.2)
+    notifier.notify('AirDrop is already running', 'It works in the background, without a window.')
+
+
 def start_server():
+    if not utils.is_first_copy():
+        if BACKGROUND_FLAG not in sys.argv:
+            _show_running_copy()
+        sys.exit()
+
+    if not config.is_first_run:
+        repair_startup(config.auto_start)
+
     if not os.path.exists(config.save_path):
         # An unplugged drive must not lock the user out of the window where they can pick another folder.
         missing, config.save_path = config.save_path, os.path.join(os.path.expanduser('~'), 'Downloads')
         notifier.notify('Folder not found', f'{missing} is not available. Files go to Downloads for now.')
-
-    already_open = running_window()
-    if already_open:
-        if BACKGROUND_FLAG not in sys.argv:
-            bring_to_front(already_open)
-        sys.exit()
-
-    if utils.is_program_running():
-        notifier.notify('Startup failed', 'Application is already running')
-        sys.exit()
 
     clear_clipboard_images()
     try:
