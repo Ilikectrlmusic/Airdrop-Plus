@@ -105,6 +105,25 @@ class WebAppTests(unittest.TestCase):
         self.assertEqual(first['hosts'], ['127.0.0.1', 'abc123.local'])
         self.assertEqual(self.state(f"?rev={first['rev']}")['hosts'], first['hosts'])
 
+    def test_phone_keeps_the_page_until_the_app_changes(self):
+        """Out of reach of the PC there is nobody to load it from, and iOS would show a blank screen."""
+        page = self.client.get('/app')
+        parts = re.findall(r'(?:href|src)="(/web/[^"]+)"', page.text)
+        self.assertEqual(len(parts), 3)
+        build = self.state()['build']
+        for path, answer in [('/app', page), *((part, self.client.get(part)) for part in parts)]:
+            with self.subTest(path), answer:
+                self.assertEqual(answer.status_code, 200)
+                self.assertGreaterEqual(answer.cache_control.max_age, 180 * 24 * 3600)
+                self.assertFalse(answer.cache_control.no_cache)
+                self.assertTrue(path == '/app' or path.startswith(f'/web/{build}/'))
+        self.assertEqual(self.state(f"?rev={self.state()['rev']}")['build'], build)
+
+    def test_an_older_page_still_finds_its_parts_but_does_not_keep_them(self):
+        for path in ('/web/0123abcd/js/mobile.js', '/web/css/base.css'):
+            with self.subTest(path), self.client.get(path) as answer:
+                self.assertEqual((answer.status_code, answer.cache_control.max_age), (200, 0))
+
     def test_received_items_are_not_downloadable(self):
         item = self.hub.add('in', 'file', 'a.bin', path=self.file('a.bin'))
         self.assertEqual(self.client.get('/dl/' + item['id']).status_code, 404)

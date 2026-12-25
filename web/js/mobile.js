@@ -67,6 +67,9 @@ async function findOutside([number, name]) {
   return known ? at(name) : '';
 }
 
+/** The phone kept this page, so it may be older than the app on the PC. Loading it again gets the new one. */
+const isOutdated = (build) => !import.meta.url.includes(`/${build}/`) && app.send === 'idle' && !$('dialog[open]');
+
 let pollTimer;
 async function poll() {
   clearTimeout(pollTimer);
@@ -74,6 +77,7 @@ async function poll() {
     const response = await request(`/api/state?rev=${app.rev}`);
     if (response.status === 401) return showPairing(t('wrongKey'));
     const { data } = await response.json();
+    if (isOutdated(data.build)) return location.reload();
     app.misses = 0;
     app.rev = data.rev;
     if (installed && String(data.hosts) !== app.hosts) {

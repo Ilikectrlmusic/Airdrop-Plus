@@ -11,6 +11,8 @@ import threading
 import time
 import traceback
 import urllib.parse
+import zlib
+from pathlib import Path
 
 import flask
 from flask import Blueprint, Response, redirect, request, send_from_directory
@@ -31,11 +33,19 @@ WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
 # Types the phone may render in the page. SVG and HTML stay downloads: they can carry scripts.
 INLINE_IMAGE_TYPES = {'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp', 'image/heic', 'image/heif'}
 LARGE_PREVIEW = 1280
+KEEP_SECONDS = 365 * 24 * 3600
 WEB_CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 
 
 def key_matches(sent: str | None, key: str) -> bool:
     return hmac.compare_digest((sent or '').encode(), str(key).encode())
+
+
+def web_build(device_id: str) -> str:
+    """Another one as soon as anything a phone keeps changes: the files of the web app or the rules sent with them."""
+    files = sorted(path for path in Path(WEB_DIR).rglob('*') if path.is_file())
+    kept = [WEB_CSP.encode(), device_id.encode(), *(path.read_bytes() for path in files)]
+    return f"{zlib.crc32(b''.join(kept)):08x}"
 
 
 def address_towards(phone: str) -> str:
@@ -93,6 +103,7 @@ class Server:
         self.hub = hub or Hub()
         self._last_key_toast = float('-inf')
         self.uploads = Uploads()
+        self._build = web_build(config.device_id)
         # The files of the running transfer.
         # ponytail: one phone sends at a time. With two, one card can name files of both; a tuple per phone would fix it.
         self._arrived: tuple[dict, ...] = ()
@@ -488,7 +499,10 @@ class Server:
         @self.blueprint.route('/api/state')
         def api_state():
             rev, items = self.hub.items_for_phone()
-            data = {'rev': str(rev), 'hosts': [address_towards(request.remote_addr), f'{self.config.device_id}.local']}
+            data = {
+                'rev': str(rev), 'build': self._build,
+                'hosts': [address_towards(request.remote_addr), f'{self.config.device_id}.local'],
+            }
             if request.args.get('rev') == data['rev']:
                 return Result.success(data=data)
             return Result.success(data={**data, 'pc': socket.gethostname(), 'items': items})
@@ -559,11 +573,17 @@ class Server:
 
         @self.web.route('/app')
         def app_page():
-            return send_from_directory(WEB_DIR, 'mobile.html', max_age=0)
+            """The phone keeps this page and its parts, so it opens without the PC and can say what to do.
+            The page loads itself again when the PC answers with another build."""
+            page = Path(WEB_DIR, 'mobile.html').read_text(encoding='utf-8')
+            response = Response(page.replace('"/web/', f'"/web/{self._build}/'), mimetype='text/html')
+            response.cache_control.max_age = KEEP_SECONDS
+            return response
 
         @self.web.route('/web/<path:name>')
         def web_asset(name: str):
-            return send_from_directory(WEB_DIR, name, max_age=0)
+            keep = name.startswith(f'{self._build}/')
+            return send_from_directory(WEB_DIR, re.sub(r'^[0-9a-f]{8}/', '', name), max_age=KEEP_SECONDS if keep else 0)
 
         @self.web.route('/dl/<item_id>')
         def download(item_id: str):
