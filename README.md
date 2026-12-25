@@ -4,10 +4,10 @@
 
 <h1 align="center">AirDrop for Windows and iPhone</h1>
 
-<p align="center">Send photos, files and copied text between an iPhone and a Windows PC over your own Wi-Fi.<br />Free and open source. No cable, no cloud, no app on the phone.</p>
+<p align="center">Send photos, files, links and copied text between an iPhone and a Windows PC over your own Wi-Fi.<br />Free and open source. No cable, no cloud, no app on the phone.</p>
 
 <p align="center">
-  <a href="https://github.com/vinitgirdhar/Airdrop/releases/latest/download/AirDrop-Setup.exe"><b>Download for Windows</b></a> &nbsp;·&nbsp; <a href="https://airdrop-for-windows.vercel.app">See it in motion</a>
+  <a href="https://github.com/vinitgirdhar/Airdrop/releases/latest/download/AirDrop-Setup.exe"><b>Download for Windows</b></a> &nbsp;·&nbsp; <a href="https://airdrop-for-windows.vercel.app">Website</a> &nbsp;·&nbsp; <a href="#set-up-the-ios-shortcut">iOS Shortcut</a> &nbsp;·&nbsp; <a href="#credits">Credits</a>
 </p>
 
 <p align="center">
@@ -16,16 +16,44 @@
 
 An independent project, not made by, connected with or approved by Apple. AirDrop and iPhone are trademarks of Apple Inc.
 
-## What it does
+## One window on the PC
 
-- **iPhone to PC and back.** Photos, videos, documents, zips: any file type, byte for byte, with its own name. Zip folders first.
-- **Copy on the iPhone, paste on Windows.** Text you send lands on the clipboard. One button sends the PC's clipboard to the phone.
-- **Notifications you can use.** A small card shows what arrived. One click copies it, another opens it.
-- **Nothing to install on the phone.** Scan the code in the PC window and Safari opens, already paired. It stays paired.
-- **Drag files onto the PC window** and they show up on the phone.
-- **Optional iOS Shortcut** for the share sheet or a double back tap.
-- **Stays local.** The two devices talk to each other directly, and a key guards your files and clipboard.
-- Light and dark. Motion is reduced when the system asks for it.
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/window-dark.webp" />
+  <img src="docs/window-light.webp" width="820" alt="The AirDrop window on Windows: a PC and an iPhone joined by a line, buttons to choose files or send the clipboard, and a list of recent photos, links and texts" />
+</picture>
+</p>
+
+Drop files anywhere on the window and they show up on the phone. **Send clipboard** sends whatever you copied last. Every file type goes through byte for byte, with its own name; zip folders first. Close the window and AirDrop keeps receiving in the tray.
+
+## One page on the iPhone
+
+Nothing to install. Scan the code in the PC window and Safari opens, already paired. It stays paired. One tap does what you would expect:
+
+- A **link** opens in the browser.
+- A **text** is copied. A link inside it gets its own button.
+- A **photo** or a **file** is saved to Files. Tap the small picture to see the photo large, then touch and hold it to add it to Photos.
+
+Add the page to the Home Screen and it opens like an app. From there, links and downloads open in Safari.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/phone-dark.webp" />
+  <img src="docs/phone-light.webp" width="300" alt="The AirDrop page on an iPhone with a round button to send photos or files, and a link, a text, a photo and a document from the PC" />
+</picture>
+</p>
+
+## Notifications you can use
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/card-dark.webp" />
+  <img src="docs/card-light.webp" width="404" alt="Three notification cards on Windows: three photos, a link and a text, each with a Copy button" />
+</picture>
+</p>
+
+A small card shows each arrival at the bottom right of the screen. **Copy** puts a text, a photo or a whole batch of files on the clipboard. A click on the card opens the link in your default browser, opens the file, or copies the text. The card stays away while a film, a game or a presentation fills the screen. With a screen reader on, Windows' own notifications take its place.
 
 ## How do I send files from an iPhone to a Windows PC?
 
@@ -35,9 +63,37 @@ An independent project, not made by, connected with or approved by Apple. AirDro
 4. Point the iPhone camera at the code in the window and open the link.
 5. Pick photos or files on that page. They land in your Downloads folder.
 
-In Safari, choose Share, then Add to Home Screen, and it opens like an app. Both devices have to be on the same Wi-Fi, or the PC on the hotspot of the iPhone. If the page does not load, choose "Not loading? Use the IP address" under the code.
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/connect-dark.webp" />
+  <img src="docs/connect-light.webp" width="620" alt="The window with the pairing code: Scan to connect" />
+</picture>
+</p>
 
-AirDrop starts with Windows and waits in the tray. To update, run the newest setup file. The key, the device code and the paired phone stay. Uninstalling leaves the settings in `%APPDATA%\AirDrop`.
+Both devices have to be on the same Wi-Fi, or the PC on the hotspot of the iPhone. If the page does not load, choose "Not loading? Use the IP address". To put the page on the Home Screen, choose Share in Safari, then Add to Home Screen.
+
+AirDrop starts with Windows. To update, run the newest setup file: the key, the device code and the paired phone stay. Uninstalling leaves the settings in `%APPDATA%\AirDrop`.
+
+## Set up the iOS Shortcut
+
+Optional. It adds your PC to the share menu of the iPhone and to a double tap on its back. The same guide is in the app, under Settings, with your own values in it.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/shortcut-dark.webp" />
+  <img src="docs/shortcut-light.webp" width="820" alt="Five steps on an iPhone: enter DeviceID, Key and Port, choose AirDrop Plus in the share menu, tap Always Allow, tap Add to Home Screen, tap the back of the phone" />
+</picture>
+</p>
+
+<img src="docs/shortcut-qr.png" width="150" align="right" alt="QR code of the iOS Shortcut" />
+
+1. **Install it.** Scan this code, or open the [Shortcut link](https://www.icloud.com/shortcuts/87c14547b1de4195b903ce1d18495c2f) on the iPhone, then tap Add Shortcut. It is called AirDrop Plus there, the name its author gave it.
+2. **Enter three values.** In the Shortcuts app, tap the three dots on AirDrop Plus and fill in `DeviceID`, `Key` and `Port` at the top. The app shows all three.
+3. **Share something.** Open a photo, tap Share, scroll down and choose AirDrop Plus. If the iPhone asks for access the first time, tap Always Allow.
+4. **Add it to the Home Screen.** Open the Shortcut again, tap the small arrow beside its name, then Add to Home Screen. Tapping it there sends or fetches what was copied.
+5. **Double tap.** On iPhone 8 or later: Settings, Accessibility, Touch, Back Tap, Double Tap, then AirDrop Plus.
+
+Text files (`.txt`, `.rtf`, `.htm`, `.html`) sent with the Shortcut go to the PC's clipboard, as this is how it sends text. The web page always saves them as files.
 
 ## Questions
 
@@ -49,31 +105,27 @@ AirDrop starts with Windows and waits in the tray. To update, run the newest set
 
 **When does something else fit better?** [LocalSend](https://localsend.org) covers more systems and encrypts transfers, with an app on every device. [PairDrop](https://pairdrop.net) needs no installation at all, with its page open on both sides. AirDrop is for one iPhone and one PC that should simply stay connected, with a PC that receives in the background and puts text straight on the clipboard.
 
-### What happens to what you send
+## Security
 
-| From the phone | On the PC |
+- The key travels over plain HTTP. Use networks you trust, as anyone able to watch the traffic can read it.
+- The pairing code contains the key. Create a new key in Settings if someone else has scanned it. Phones then have to pair again.
+- "Allow phones through Windows Firewall" turns the rules that block AirDrop into ones that let phones in, or adds one, on every network. Windows asks you first, and only its own `netsh` gets administrator rights, never AirDrop. The rule belongs to the program that runs the app. From source that program is `python.exe` itself, so use the packaged app on public Wi-Fi.
+- The phone can only download what the PC offered: files you added in the window or copied to the clipboard.
+
+## Configuration
+
+The folder, startup options, key and port are in Settings; the rest is only in the file. The file is `%APPDATA%\AirDrop\config.ini`, so updates keep it, or `config/config.local.ini` when run from source (ignored by git). Both are created on first start. Restart after editing it by hand.
+
+| Name | Meaning |
 | --- | --- |
-| Photos, videos, documents and any other file | Saved to your save folder |
-| Text you type or paste into Send text | Copied to the clipboard |
-| Text or a link shared from the iOS Shortcut | Copied to the clipboard |
-
-A card at the bottom right shows each arrival. **Copy** puts a text, a photo or a whole batch of files on the clipboard. The button next to it opens the link or the file, or shows the files in their folder. The card stays away while a film, a game or a presentation fills the screen. With a screen reader on, Windows' own notifications take its place.
-
-The Shortcut sends shared text as a small text file, so on that route `.txt`, `.rtf`, `.htm` and `.html` files that contain text also go to the clipboard. The web app always saves them as files.
-
-### Set up the iOS Shortcut
-
-The window has a guide under Settings, "iOS Shortcut for the share sheet". You can also use the [Shortcut link](https://www.icloud.com/shortcuts/87c14547b1de4195b903ce1d18495c2f) or this code:
-
-![Shortcut QR code](static/QR_code.PNG)
-
-The Shortcut asks for the device code, port and key. All three are shown in the guide and in Settings.
-
-![Entering the device code](static/DeviceID.GIF)
-
-| Add to Home Screen | Double back tap (iPhone 8 or newer) |
-| --- | --- |
-| ![Add to Home Screen](static/Home_screen.GIF) | ![Set up double back tap](static/Double_tap.GIF) |
+| `key` | Shared secret. A random one is created on first start. |
+| `port` | Port of the local server. |
+| `save_path` | Folder for received files. Empty means `%USERPROFILE%\Downloads`. |
+| `device_id` | Six-character device code, created on first start. |
+| `auto_start` | Launch when Windows starts (`1` or `0`). |
+| `startup_notify` | Show a notification when the app starts (`1` or `0`). |
+| `show_icon` | Set to `0` to run without a tray icon and without a window. |
+| `basic_notifier` | Set to `1` for Windows' plain notifications instead of the card. |
 
 ## Build it yourself
 
@@ -105,33 +157,12 @@ Run the tests with:
 
 GitHub builds the setup file with [Inno Setup](https://jrsoftware.org/isinfo.php) and tries it on a clean Windows with every push. Pushing a tag named after the version in `config/config.ini` publishes it as a release. The website is the folder `site`, plain HTML without a build.
 
-## Configuration
+<details>
+<summary><b>API</b>, for your own Shortcuts and scripts</summary>
 
-The folder, startup options, key and port are in Settings; the rest is only in the file. The file is `%APPDATA%\AirDrop\config.ini`, so updates keep it, or `config/config.local.ini` when run from source (ignored by git). Both are created on first start. Restart after editing it by hand.
+Send the key in the `Authorization` header. The Shortcut routes also need `ShortcutVersion`, the lowest app version the Shortcut works with. App 2.1 accepts every version up to 2.1.
 
-| Name | Meaning |
-| --- | --- |
-| `key` | Shared secret. A random one is created on first start. |
-| `port` | Port of the local server. |
-| `save_path` | Folder for received files. Empty means `%USERPROFILE%\Downloads`. |
-| `device_id` | Six-character device code, created on first start. |
-| `auto_start` | Launch when Windows starts (`1` or `0`). |
-| `startup_notify` | Show a notification when the app starts (`1` or `0`). |
-| `show_icon` | Set to `0` to run without a tray icon and without a window. |
-| `basic_notifier` | Set to `1` for Windows' plain notifications instead of the card. |
-
-## Security
-
-- The key travels over plain HTTP. Use networks you trust, as anyone able to watch the traffic can read it.
-- The pairing code contains the key. Create a new key in Settings if someone else has scanned it. Phones then have to pair again.
-- "Allow phones through Windows Firewall" turns the rules that block AirDrop into ones that let phones in, or adds one, on every network. Windows asks you first, and only its own `netsh` gets administrator rights, never AirDrop. The rule belongs to the program that runs the app. From source that program is `python.exe` itself, so use the packaged app on public Wi-Fi.
-- The phone can only download what the PC offered: files you added in the window or copied to the clipboard.
-
-## API
-
-Send the key in the `Authorization` header. The Shortcut routes also need `ShortcutVersion`, the lowest app version the Shortcut works with. App 2.0 accepts every version up to 2.0.
-
-### Shortcut routes
+**Shortcut routes**
 
 | Method and path | Fields | Result |
 | --- | --- | --- |
@@ -143,7 +174,7 @@ Send the key in the `Authorization` header. The Shortcut routes also need `Short
 
 `/clipboard/receive` answers with `{"success": true, "msg": "", "data": {"type": …, "data": …}}`. The type is `text` (a string), `file` (a list of paths) or `img` (a Base64 image).
 
-### Phone web app routes
+**Phone web app routes**
 
 | Method and path | Purpose |
 | --- | --- |
@@ -154,6 +185,19 @@ Send the key in the `Authorization` header. The Shortcut routes also need `Short
 | `POST /api/upload/stopped` | Tell the PC that an upload was cancelled |
 | `GET /dl/<id>`, `GET /dl/<id>/thumb` | Download or preview an item. The long random id is the permission. |
 
+</details>
+
+## Credits
+
+This app exists because two people shared their work first.
+
+- **[Airdrop-Plus](https://github.com/Ilikectrlmusic/Airdrop-Plus)** by [Ilikectrlmusic](https://github.com/Ilikectrlmusic) is the project this one was forked from. The Windows tray app, the way the PC and the iPhone talk to each other and the iOS Shortcut come from there. The Shortcut is still the author's own.
+- **[air-drop-plus](https://gitee.com/yeytytytytyytyt/air-drop-plus)** by yeytytytytyytyt is the original that Airdrop-Plus was built on.
+
+New in this version are the page for the iPhone, the window and the notification card, the icon, and a setup file that needs no administrator. If AirDrop is useful to you, give their projects a star as well.
+
+The [Red Hat fonts](https://github.com/RedHatOfficial/RedHatFont) are under the SIL Open Font License.
+
 ## License
 
-MIT, see `LICENSE`. Based on [Airdrop-Plus](https://github.com/Ilikectrlmusic/Airdrop-Plus) by Ilikectrlmusic, itself built on [air-drop-plus](https://gitee.com/yeytytytytyytyt/air-drop-plus) by yeytytytytyytyt. The Red Hat fonts in `web/fonts` use the SIL Open Font License.
+[MIT](LICENSE), like the projects it is based on.
